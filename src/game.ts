@@ -23,7 +23,7 @@ import { founding, validRealm, dawn, visible, frontier, frontierGoal, type Realm
 import { creatures, expedition, populateLands, isBoss, isNew, tickLands, threatens } from './encounters.ts'
 import { royalAction } from './sun.ts'
 import { Battle } from './battle.ts'
-import { type War, type Mission, fortification, missionsData, newWar, onField, validWar } from './campaign.ts'
+import { type War, type Mission, fortification, missionsData, newWar, onField, standard, validWar } from './campaign.ts'
 export type Page =
   | 'council'
   | 'brief'
@@ -139,23 +139,51 @@ export function readSave(raw: string | null): Save | null {
   try {
     const s = JSON.parse(raw)
     const safe = (v: number) => Number.isFinite(v) && v >= 0
+    const hero = s?.hero
+    const coords =
+      typeof hero === 'object' &&
+      hero !== null &&
+      typeof hero.x === 'number' &&
+      Number.isFinite(hero.x) &&
+      typeof hero.y === 'number' &&
+      Number.isFinite(hero.y)
     if (
       !s ||
       s.version !== 1 ||
       !Object.hasOwn(areas, s.zone) ||
+      !coords ||
       ![s.flags, s.dead, s.collected, s.built].every(
         (a) => Array.isArray(a) && a.every((k) => typeof k === 'string'),
       ) ||
       !s.built.every((b: Building) => buildings.includes(b)) ||
-      ![s.xp, s.gear, s.hp, s.minutes, s.wave, s.record, ...items.map((k) => s.bag[k])].every(safe) ||
+      new Set(s.built).size !== s.built.length ||
+      ![s.xp, s.gear, s.hp, s.minutes, ...items.map((k) => s.bag[k])].every(safe) ||
+      !Number.isInteger(s.wave) ||
+      s.wave < 0 ||
+      !Number.isInteger(s.record) ||
+      s.record < 0 ||
       !['', 'oak', 'flame'].includes(s.boon) ||
-      !['', 'break', 'ring'].includes(s.ending) ||
-      !(s.war?.active ? onField(s.war.active, s.hero) : walkable(s.zone, s.built, s.hero))
+      !['', 'break', 'ring'].includes(s.ending)
     )
       return null
     s.realm ??= founding(Math.max(1, Math.floor((s.minutes - 360) / 1440) + 1))
     s.war ??= newWar()
     if (!validRealm(s.realm) || !validWar(s)) return null
+    const level = 1 + Math.floor(s.xp / 100)
+    const maxHp =
+      (s.flags.includes('won-eclipse') ? 30 : 0) +
+      s.realm.ranks.castle * 25 +
+      100 +
+      (level - 1) * 8 +
+      (s.built.includes('lodge') || s.flags.includes('lodge') ? 20 : 0)
+    if (s.hp > maxHp) return null
+    if (s.war.active) {
+      if (!onField(s.war.active, s.hero)) s.hero = pt(standard.x, standard.y)
+    } else if (!walkable(s.zone, s.built, s.hero)) {
+      const zone = s.zone as Zone
+      const [x, y] = arrival[zone]
+      s.hero = regionPoint(zone, x, y)
+    }
     return s
   } catch {
     return null
@@ -411,13 +439,30 @@ export class Game {
     for (const k of items) this.s.bag[k] -= price[k] ?? 0
     return true
   }
+  relocate(site: Spot) {
+    // Prefer the doorstep, then search outward for any spot the hero can stand on.
+    const door = pt(site.x, site.y + 28)
+    if (this.can(door)) {
+      this.s.hero = door
+      return
+    }
+    for (let r = 8; r <= 240; r += 8)
+      for (let i = 0, n = Math.max(8, Math.round(r / 4)); i < n; i++) {
+        const a = Math.PI / 2 + (i * 2 * Math.PI) / n
+        const p = pt(site.x + Math.cos(a) * r, site.y + Math.sin(a) * r)
+        if (this.can(p)) {
+          this.s.hero = p
+          return
+        }
+      }
+  }
   build(b: Building) {
     if (this.s.zone !== 'camp' || !this.has('bram') || this.has(b) || (b !== 'lodge' && !this.has('lodge')))
       return
     if (!this.pay(plans[b].cost)) return
     this.s.built.push(b)
     const site = this.markers.find((m) => m.kind === b)!
-    if (!this.can(this.p)) this.s.hero = pt(site.x, site.y + 28)
+    if (!this.can(this.p)) this.relocate(site)
     if (b === 'lodge') this.s.hp += 20
     this.earn(36)
     this.open(null)

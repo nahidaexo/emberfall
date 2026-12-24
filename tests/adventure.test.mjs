@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, readSave } from '../src/game.ts'
-import { dist, pt, buildings } from '../src/world.ts'
+import { areas, dist, pt, buildings, spots, walkable } from '../src/world.ts'
 
 function advance(g, seconds, attack = false) {
   for (let i = 0; i < seconds * 60 && !g.page; i++) g.update(1 / 60, 0, 0, attack)
@@ -146,8 +146,19 @@ test('bow fires projectiles and hits at range, nova cooldown prevents spam', () 
 test('invalid saves are rejected and defeat can always return to camp', () => {
   const g = freshCamp()
   assert.equal(readSave('bad json'), null)
-  assert.equal(readSave(JSON.stringify({ ...g.s, hero: pt(0, 0) })), null)
+  const moved = readSave(JSON.stringify({ ...g.s, hero: pt(0, 0) }))
+  assert.ok(moved)
+  assert.ok(walkable(moved.zone, moved.built, moved.hero))
   assert.equal(readSave(JSON.stringify({ ...g.s, version: 2 })), null)
+  const valid = JSON.parse(JSON.stringify(g.s))
+  assert.ok(readSave(JSON.stringify(valid)))
+  assert.equal(readSave(JSON.stringify({ ...valid, hero: { x: '752', y: '555' } })), null)
+  assert.equal(readSave(JSON.stringify({ ...valid, hero: { x: null, y: 555 } })), null)
+  assert.equal(readSave(JSON.stringify({ ...valid, wave: 1.5 })), null)
+  assert.equal(readSave(JSON.stringify({ ...valid, record: 2.25 })), null)
+  assert.equal(readSave(JSON.stringify({ ...valid, built: ['lodge', 'lodge'] })), null)
+  assert.equal(readSave(JSON.stringify({ ...valid, hp: g.maxHp + 1 })), null)
+  assert.ok(readSave(JSON.stringify({ ...valid, hp: g.maxHp })))
   g.travel('woods')
   advance(g, 1.2)
   g.damageHero(999, pt(0, 0))
@@ -200,6 +211,69 @@ test('last-moment dodge refunds stamina and sets up one finisher', () => {
   assert.equal(g.shots.length, 3)
   assert.equal(g.counter, 0)
 })
+test('an unwalkable hero position moves to safe ground instead of dropping the save', () => {
+  const base = JSON.parse(JSON.stringify(freshCamp().s))
+  const trapped = readSave(JSON.stringify({ ...base, built: ['lodge', 'smithy'], hero: { x: 500, y: 801 } }))
+  assert.ok(trapped)
+  assert.ok(trapped.built.includes('smithy'))
+  assert.ok(walkable(trapped.zone, trapped.built, trapped.hero))
+  for (const zone of Object.keys(areas)) {
+    for (const hero of [{ x: 0, y: 0 }, { x: -50, y: -50 }, { x: 99999, y: 99999 }]) {
+      const saved = readSave(JSON.stringify({ ...base, zone, hero }))
+      assert.ok(saved, zone)
+      assert.equal(saved.bag.wood, base.bag.wood, zone)
+      assert.ok(walkable(saved.zone, saved.built, saved.hero), zone)
+    }
+  }
+})
+
+test('building a structure while standing on its site leaves the hero on walkable ground', () => {
+  for (const [pre, next] of [
+    [[], 'lodge'],
+    [['lodge'], 'smithy'],
+    [['lodge'], 'tower'],
+    [['lodge', 'smithy'], 'tower'],
+  ]) {
+    const g = new Game()
+    g.s.built = [...pre]
+    g.s.flags.push('bram')
+    g.s.bag = { wood: 99, stone: 99, herbs: 0, gold: 99, potions: 1 }
+    const site = spots.camp.find((m) => m.kind === next)
+    assert.ok(site, next)
+    g.s.hero = pt(site.x, site.y)
+    assert.ok(g.can(g.p), 'site start walkable ' + next)
+    g.build(next)
+    assert.ok(g.has(next), 'built ' + next)
+    assert.ok(g.can(g.p), 'hero walkable after ' + next)
+    assert.ok(readSave(JSON.stringify(g.s)), 'save valid after ' + next)
+    g.started = true
+    const before = { ...g.p }
+    for (let i = 0; i < 30; i++) g.update(1 / 60, 0, -1)
+    assert.ok(dist(g.p, before) > 1, 'hero can move after ' + next)
+  }
+})
+
+test('every walkable position inside the Smithy footprint relocates to a valid spot', () => {
+  const site = spots.camp.find((m) => m.kind === 'smithy')
+  assert.ok(site)
+  let checked = 0
+  for (let x = 440; x <= 560; x += 20)
+    for (let y = 705; y <= 760; y += 10) {
+      const g = new Game()
+      g.s.built = ['lodge']
+      g.flag('bram')
+      g.s.bag = { wood: 99, stone: 99, herbs: 0, gold: 99, potions: 1 }
+      g.s.hero = pt(x, y)
+      assert.ok(g.can(g.p), 'start walkable ' + x + ',' + y)
+      checked++
+      g.build('smithy')
+      assert.ok(g.has('smithy'))
+      assert.ok(g.can(g.p), 'hero walkable after building at ' + x + ',' + y)
+      assert.ok(readSave(JSON.stringify(g.s)), 'save valid after building at ' + x + ',' + y)
+    }
+  assert.ok(checked > 30)
+})
+
 test('trial gifts apply only for the chosen ending', () => {
   for (const ending of ['ring', 'break']) {
     const g = new Game()

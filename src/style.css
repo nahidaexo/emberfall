@@ -643,6 +643,7 @@ article {
 }
 article > div {
   flex: 1;
+  min-width: 0;
 }
 article strong {
   font: 700 19px var(--pixel);
@@ -659,6 +660,7 @@ article .action {
 .cost {
   gap: 12px;
   margin-top: 7px;
+  flex-wrap: wrap;
 }
 .cost span {
   gap: 3px;
