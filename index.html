@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2327" />
+    <title>Emberfall • The Hollow Bell</title>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <link rel="preload" href="/art/camp.webp" as="image" />
+  </head>
+  <body>
+    <main id="game" aria-label="Emberfall adventure">
+      <canvas
+        id="world"
+        aria-label="Adventure map. Click to walk or interact. Press Escape for controls."
+      ></canvas>
+      <div id="hud"></div>
+      <div id="message" role="status"></div>
+      <div id="tooltip" hidden></div>
+      <div id="joystick" hidden><i></i></div>
+      <dialog id="dialog" aria-labelledby="title"></dialog>
+      <div id="loading"><b>EMBERFALL</b><span>Entering the valley…</span></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
