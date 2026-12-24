@@ -1,5 +1,9 @@
 import {
   areas,
+  arrival,
+  regionPoint,
+  onPlot,
+  district,
   buildings,
   clamp,
   dir,
@@ -13,9 +17,16 @@ import {
   step,
   walkable,
 } from './world.ts'
-import type { Building, Cost, Item, Point, Spot, Zone } from './world.ts'
+import type { Building, Cost, Item, Point, Spot, Zone, District } from './world.ts'
 
+import { founding, validRealm, dawn, visible, frontier, frontierGoal, type Realm } from './realm.ts'
+import { creatures, expedition, populateLands, isBoss, isNew, tickLands, threatens } from './encounters.ts'
 export type Page =
+  | 'story'
+  | 'roads'
+  | 'kingdom'
+  | 'market'
+  | 'atlas'
   | 'bram'
   | 'elin'
   | 'knight'
@@ -34,8 +45,9 @@ export type Page =
   | 'survival'
   | 'controls'
 export type Cue = 'sword' | 'rift' | 'strike' | 'reward'
-type Monster = 'wolf' | 'shade' | 'bat' | 'king'
+type Monster = keyof typeof creatures | 'wolf' | 'shade' | 'bat' | 'king'
 export const beasts = {
+  ...creatures,
   wolf: { name: 'Dusk wolf', hp: 56, speed: 114, hit: 12, range: 94, art: 18, h: 54 },
   shade: { name: 'Hollow guard', hp: 85, speed: 87, hit: 16, range: 120, art: 19, h: 70 },
   bat: { name: 'Gloamwing', hp: 40, speed: 93, hit: 9, range: 316, art: 20, h: 45 },
@@ -58,7 +70,7 @@ export type Enemy = Point & {
   active: boolean
 }
 export type Effect = Point & {
-  kind: 'text' | 'ring' | 'arc' | 'burst' | 'dash' | 'hit'
+  kind: 'text' | 'ring' | 'arc' | 'burst' | 'dash' | 'step'
   color: string
   t: number
   life: number
@@ -66,8 +78,9 @@ export type Effect = Point & {
   r: number
   label: string
 }
-type Shot = Point & { angle: number; ttl: number; hostile: boolean; dmg: number }
+type Shot = Point & { color?: string; angle: number; ttl: number; hostile: boolean; dmg: number }
 export type Save = {
+  realm: Realm
   version: 1
   zone: Zone
   hero: Point
@@ -87,6 +100,7 @@ export type Save = {
 }
 export function newGame(): Save {
   return {
+    realm: founding(),
     version: 1,
     zone: 'camp',
     hero: pt(748, 555),
@@ -124,6 +138,8 @@ export function readSave(raw: string | null): Save | null {
       !walkable(s.zone, s.built, s.hero)
     )
       return null
+    s.realm ??= founding(Math.max(1, Math.floor((s.minutes - 360) / 1440) + 1))
+    if (!validRealm(s.realm)) return null
     return s
   } catch {
     return null
@@ -131,6 +147,7 @@ export function readSave(raw: string | null): Save | null {
 }
 
 export class Game {
+  speaker = ''
   s: Save
   foes: Enemy[] = []
   effects: Effect[] = []
@@ -142,6 +159,7 @@ export class Game {
   started = false
   energy = 100
   face = 0
+  stride = 0
   moving = false
   weapon = 0
   combo = 0
@@ -164,9 +182,20 @@ export class Game {
   changed: () => void = () => {}
   constructor(save: Save = newGame()) {
     this.s = save
-    this.pet = { ...this.p }
+    if (!save.realm.visited.includes(save.zone)) save.realm.visited.push(save.zone)
+    this.placePet()
     this.populate()
     if (save.hp <= 0) this.open('fallen')
+  }
+  placePet() {
+    for (const angle of [Math.PI - 0.24, 0.24, Math.PI / 2, -Math.PI / 2]) {
+      const pos = step(this.p, angle, 58)
+      if (this.can(pos)) {
+        this.pet = pos
+        return
+      }
+    }
+    this.pet = { ...this.p }
   }
   get p() {
     return this.s.hero
@@ -175,13 +204,23 @@ export class Game {
     return 1 + Math.floor(this.s.xp / 100)
   }
   get maxHp() {
-    return 100 + (this.level - 1) * 8 + (this.has('lodge') ? 20 : 0)
+    return this.s.realm.ranks.castle * 25 + 100 + (this.level - 1) * 8 + (this.has('lodge') ? 20 : 0)
   }
   get damage() {
-    return 19 + (this.level - 1) * 3 + this.s.gear * 7 + (this.s.boon === 'flame' ? 7 : 0)
+    return (
+      this.s.realm.ranks.barracks * 4 +
+      (this.s.realm.order === 'vanguard' ? 7 : 0) +
+      19 +
+      (this.level - 1) * 3 +
+      this.s.gear * 7 +
+      (this.s.boon === 'flame' ? 7 : 0)
+    )
   }
   get day() {
     return Math.floor(this.s.minutes / 1440) + 1
+  }
+  get dawnDay() {
+    return Math.max(1, Math.floor((this.s.minutes - 360) / 1440) + 1)
   }
   get hour() {
     return (this.s.minutes % 1440) / 60
@@ -198,22 +237,42 @@ export class Game {
     return this.has('tower') ? 10 : 20
   }
   has = (id: string) => this.s.flags.includes(id) || this.s.built.includes(id as Building)
-  can = (p: Point) => walkable(this.s.zone, this.s.built, p)
+  can = (p: Point) => {
+    if (!walkable(this.s.zone, this.s.built, p)) return false
+    if (this.s.zone === 'town') {
+      for (const building of district) {
+        if (
+          this.s.realm.ranks[building] &&
+          onPlot(
+            p,
+            spots.town.find((m) => m.id === building)!,
+          )
+        )
+          return false
+      }
+    }
+    return true
+  }
   get markers() {
-    return spots[this.s.zone].filter((m) => {
-      if (this.s.collected.includes(m.id)) return false
-      if (m.kind === 'fox') return !this.has('pip')
-      if (m.id === 'rescued') return !!this.s.boon
-      if (m.id === 'elin') return !this.s.boon
-      if (m.kind === 'knight') return !this.has('aster')
-      if (buildings.includes(m.kind as Building)) return this.has(m.kind)
-      return true
-    })
+    return spots[this.s.zone]
+      .filter((m) => {
+        if (this.s.collected.includes(m.id) || !visible(this, m.id, m.kind)) return false
+        if (m.kind === 'fox') return !this.has('pip')
+        if (m.id === 'rescued') return !!this.s.boon
+        if (m.id === 'elin') return !this.s.boon
+        if (m.kind === 'knight') return !this.has('aster')
+        if (buildings.includes(m.kind as Building)) return this.has(m.kind)
+        return true
+      })
+      .map((m) =>
+        m.kind === 'site' && !this.s.realm.ranks[m.id as District] ? { ...m, sprite: -1, height: 84 } : m,
+      )
   }
   get objective() {
     const c = this.s.zone === 'camp',
       w = this.s.zone === 'woods'
     if (this.s.wave) return ['Trial ' + this.s.wave, 'Survive the onslaught', '']
+    if (frontier(this.s.zone)) return frontierGoal(this)
     if (this.s.ending)
       return ['A new morning', 'Explore or face the trials', c ? 'gate' : w ? 'trail' : 'throne']
     if (!this.has('bram')) return ['A New Beginning', 'Speak with Bram', 'bram']
@@ -316,7 +375,11 @@ export class Game {
     this.open(null)
     this.sound('strike')
     this.effect('burst', site, '#ffdf78', 1.2, 155)
-    this.tell(plans[b].name + ' built  ·  +36 XP')
+    this.tell(
+      b === 'lodge'
+        ? 'Lodge built · Open the atlas to visit Crownstead'
+        : plans[b].name + ' built  ·  +36 XP',
+    )
     this.changed()
   }
   get forgeCost(): Cost {
@@ -400,11 +463,17 @@ export class Game {
   }
   walkTo(dest: Point, id = '') {
     this.intent = id
-    this.path = pathTo(this.p, dest, this.can)
+    // Aim for the doorstep so the path doesn't end inside a finished building.
+    const door = this.s.zone === 'town' && district.some((b) => b === id)
+    this.path = pathTo(this.p, door ? pt(dest.x, dest.y + 16) : dest, this.can)
     this.started = true
   }
   track() {
     const id = this.objective[2]
+    if (id === 'kingdom') {
+      this.open('kingdom')
+      return
+    }
     if (id === 'build') {
       this.open('build')
       return
@@ -422,6 +491,15 @@ export class Game {
     if (dist(this.p, m) > 98) return
     this.stop()
     switch (m.kind) {
+      case 'speaker':
+      case 'route':
+      case 'signal':
+      case 'star':
+      case 'relic':
+      case 'letter':
+      case 'site':
+        expedition(this, m)
+        break
       case 'wood':
       case 'stone':
       case 'herbs':
@@ -512,14 +590,23 @@ export class Game {
     } else if (action === 'adopt' && this.page === 'fox' && !this.has('pip')) {
       if (!this.pay({ herbs: 2 })) return
       this.flag('pip')
-      this.pet = { ...this.p }
+      this.placePet()
       this.tell('Pip joined you · Heals 8 HP every 12s')
     } else if (action === 'rest' && this.page === 'fire') {
-      s.minutes = this.day * 1440 + 420
-      s.collected = s.collected.filter((id) => id.endsWith('Chest'))
+      s.minutes = this.dawnDay * 1440 + 420
+      dawn(this)
       this.heal(this.maxHp)
       this.energy = 100
-      this.tell('Day ' + this.day + ' · Supplies replenished')
+      this.tell(
+        'Day ' +
+          this.day +
+          (this.s.realm.ranks.mill ||
+          this.s.realm.ranks.quarry ||
+          this.s.realm.ranks.farm ||
+          this.s.realm.ranks.market
+            ? ' · Crownstead delivered supplies'
+            : ' · Supplies replenished'),
+      )
     } else if ((action === 'oak' || action === 'flame') && this.page === 'elin' && !s.boon) {
       s.boon = action
       s.bag.potions += 2
@@ -565,8 +652,10 @@ export class Game {
     const s = this.s
     s.wave = 0
     s.zone = zone
-    s.hero = { camp: pt(752, 550), woods: pt(234, 494), citadel: pt(770, 777) }[zone]
-    this.pet = { ...this.p }
+    const [x, y] = arrival[zone]
+    s.hero = regionPoint(zone, x, y)
+    if (!s.realm.visited.includes(zone)) s.realm.visited.push(zone)
+    this.placePet()
     this.open(null)
     this.effects = []
     this.shots = []
@@ -603,7 +692,8 @@ export class Game {
   }
   populate() {
     this.foes = []
-    if (this.s.zone === 'woods') {
+    if (frontier(this.s.zone)) populateLands(this)
+    else if (this.s.zone === 'woods') {
       this.spawn('wolf', 'elin-1', 416, 400)
       this.spawn('wolf', 'elin-2', 515, 383)
       this.spawn('bat', 'south-1', 556, 679)
@@ -616,10 +706,25 @@ export class Game {
     } else if (this.s.zone === 'citadel') {
       const wave = this.s.wave
       if (wave) {
-        for (let i = 0; i < Math.min(2 + wave, 10); i++) {
+        // A conquered region contributes its patrols and guardian to later trials.
+        const rotation: Monster[] = ['king']
+        const roster: Monster[] = ['wolf', 'bat', 'shade']
+        for (const [boss, first, second] of [
+          ['serpent', 'crab', 'corsair'],
+          ['stag', 'lynx', 'golem'],
+          ['owl', 'wisp', 'sentinel'],
+        ] as const) {
+          if (!this.has(boss)) continue
+          rotation.push(boss)
+          if (wave >= 3) roster.push(first, second)
+        }
+        const guardian = wave % 4 === 0 ? rotation[(wave / 4 - 1) % rotation.length] : null
+        // Leave space to dodge the larger guardians' volleys.
+        const slots = guardian && guardian !== 'king' ? 4 : Math.min(2 + wave, 10)
+        for (let i = 0; i < slots; i++) {
           const a = i * 2.4 + wave
           this.spawn(
-            i === 0 && wave % 4 === 0 ? 'king' : (['wolf', 'bat', 'shade'] as const)[(i + wave) % 3],
+            i === 0 && guardian ? guardian : roster[(i + wave) % roster.length],
             'trial' + i,
             768 + 424 * Math.cos(a),
             555 + 184 * Math.sin(a),
@@ -672,7 +777,7 @@ export class Game {
     for (const f of [...this.foes])
       if (dist(f, this.p) < 206) {
         this.harm(f, Math.floor(this.damage * 1.6), true)
-        if (f.kind !== 'king') {
+        if (!isBoss(f)) {
           f.cool = 1.55
           f.wind = 0
         }
@@ -688,14 +793,7 @@ export class Game {
     this.invul = 0.37
     this.dodgeCd = 0.79
     this.energy -= this.dodgeCost
-    const timed = this.foes.some(
-      (f) =>
-        f.wind > 0 &&
-        f.wind <= 0.23 &&
-        f.kind !== 'bat' &&
-        !(f.kind === 'king' && f.turn % 3 === 0) &&
-        dist(f.target, this.p) < f.radius,
-    )
+    const timed = this.foes.some((f) => f.wind > 0 && f.wind <= 0.23 && threatens(f, this.p))
     const incoming = this.shots.some(
       (s) => s.hostile && dist(this.p, s) < 80 && Math.cos(dir(s, this.p) - s.angle) > 0.9,
     )
@@ -716,20 +814,26 @@ export class Game {
     f.active = true
     this.float(f, String(n), stagger ? '#ffda56' : '#fff')
     this.effect('burst', f, '#ffe279', 0.26, 42)
-    if (stagger && f.kind !== 'king') {
+    if (stagger && !isBoss(f)) {
       this.move(f, dir(this.p, f), 30)
       f.cool = 0.54
       f.wind = 0
     }
     if (f.hp > 0) return
     this.foes = this.foes.filter((v) => v !== f)
-    if (!this.s.wave && this.s.zone === 'woods') this.s.dead.push(f.id)
+    if (!this.s.wave && (this.s.zone === 'woods' || frontier(this.s.zone))) this.s.dead.push(f.id)
+    if (!this.s.wave && isBoss(f) && isNew(f)) {
+      this.flag(f.id)
+      this.shots = []
+      this.heal(48)
+      this.tell(beasts[f.kind].name + ' defeated · +30 gold')
+    }
     if (this.s.wave) {
       if (this.s.ending === 'ring') this.pulseCd = Math.max(0, this.pulseCd - 3)
       if (this.s.ending === 'break') this.heal(9)
     }
-    this.s.bag.gold += f.kind === 'king' ? 30 : 4
-    this.earn(f.kind === 'king' ? 100 : 19)
+    this.s.bag.gold += isBoss(f) ? 30 : 4
+    this.earn(isBoss(f) ? 100 : 19)
     this.effect('burst', f, '#ffc859', 0.69, 79)
     this.sound('reward')
     if (f.id === 'king') {
@@ -768,6 +872,7 @@ export class Game {
       bat = f.kind === 'bat'
     f.cool -= dt
     f.hurt -= dt
+    if (isNew(f)) return tickLands(this, f, dt)
     if (!f.active && (boss || this.s.wave || d < (bat ? 257 : 216))) f.active = true
     if (!f.active) return
     if (boss && f.hp <= f.max / 2 && !f.enraged) {
@@ -817,6 +922,7 @@ export class Game {
     this.noticeTime -= dt
     if (!this.started) return
     this.s.minutes += dt * 2
+    if (this.dawnDay > this.s.realm.lastDawn) dawn(this)
     this.attackCd -= dt
     this.counter -= dt
     this.comboTimer -= dt
@@ -842,7 +948,8 @@ export class Game {
       } else if (foe && dist(foe, this.p) < (this.weapon === 2 ? 423 : 89)) {
         this.attack(foe)
       } else {
-        if (foe) this.path = [foe]
+        if (foe && (!this.path.length || dist(this.path[this.path.length - 1], foe) > 30))
+          this.path = pathTo(this.p, foe, this.can)
         if (this.intent && !foe && !spot) this.stop()
         const next = this.path[0]
         if (dx || dy || next) {
@@ -851,7 +958,23 @@ export class Game {
           this.moving = true
           const speed = dt * (run ? 316 : 216)
           if (run) this.energy -= dt * 32
+          const start = { ...this.p }
           this.move(this.p, this.face, next ? Math.min(speed, dist(this.p, next)) : speed)
+          const moved = dist(start, this.p)
+          if (Math.floor(this.stride / 34) !== Math.floor((this.stride + moved) / 34)) {
+            const foot = step(
+              start,
+              this.face + ((Math.floor(this.stride / 34) % 2 ? 1 : -1) * Math.PI) / 2,
+              7,
+            )
+            this.effect(
+              'step',
+              foot,
+              this.s.zone === 'frost' ? '#6486b0' : '#ffedac',
+              this.s.zone === 'frost' ? 1.2 : 0.39,
+            )
+          }
+          this.stride += moved
           if (next && dist(this.p, next) < 0.1) this.path.shift()
         }
       }
@@ -860,7 +983,7 @@ export class Game {
     }
     if (this.has('pip')) {
       if (dist(this.pet, this.p) > 63) this.move(this.pet, dir(this.pet, this.p), dt * 263)
-      if (dist(this.pet, this.p) > 225) this.pet = { ...this.p }
+      if (dist(this.pet, this.p) > 225) this.placePet()
       this.healCd -= dt
       if (this.healCd <= 0 && this.s.hp < this.maxHp) {
         this.heal(8)

@@ -1,6 +1,44 @@
 export type Point = { x: number; y: number }
-export type Zone = 'camp' | 'woods' | 'citadel'
-export const areas = { camp: 'Briar Glen', woods: 'Whisperwood', citadel: 'Sunken Keep' }
+export const areas = {
+  camp: 'Briar Glen',
+  woods: 'Whisperwood',
+  citadel: 'Sunken Keep',
+  town: 'Crownstead',
+  coast: 'Amber Coast',
+  frost: 'Frostvale',
+  sky: 'Starfall Spire',
+}
+export type Zone = keyof typeof areas
+export const scale: Record<Zone, number> = {
+  camp: 1,
+  woods: 1,
+  citadel: 1,
+  town: 1.25,
+  coast: 1.75,
+  frost: 1.75,
+  sky: 1.25,
+}
+export const district = ['mill', 'quarry', 'farm', 'market', 'barracks', 'castle'] as const
+export type District = (typeof district)[number]
+export const regionPoint = (z: Zone, x: number, y: number) => pt(scale[z] * x, scale[z] * y)
+export const arrival: Record<Zone, number[]> = {
+  camp: [752, 550],
+  woods: [234, 494],
+  citadel: [770, 777],
+  town: [770, 618],
+  coast: [758, 203],
+  frost: [787, 812],
+  sky: [768, 764],
+}
+export const relations: Record<Zone, Zone[]> = {
+  camp: ['woods', 'citadel', 'town', 'coast'],
+  town: ['camp', 'coast', 'frost', 'sky'],
+  coast: ['town', 'camp', 'woods'],
+  frost: ['town', 'woods', 'sky'],
+  sky: ['town', 'frost'],
+  woods: ['camp', 'frost', 'coast', 'citadel'],
+  citadel: ['camp'],
+}
 export const items = ['wood', 'stone', 'herbs', 'gold', 'potions'] as const
 export type Item = (typeof items)[number]
 export type Cost = Partial<Record<Item, number>>
@@ -11,7 +49,7 @@ export type Building = (typeof buildings)[number]
 export const plans: Record<Building, { name: string; desc: string; cost: Cost }> = {
   lodge: {
     name: 'Hearth lodge',
-    desc: 'Give the refugees shelter. Opens the forest trail and raises your health by 20.',
+    desc: 'Give the refugees shelter. Opens the atlas roads and raises health by 20.',
     cost: { wood: 6, stone: 4 },
   },
   smithy: {
@@ -21,7 +59,7 @@ export const plans: Record<Building, { name: string; desc: string; cost: Cost }>
   },
   tower: {
     name: 'Watchtower',
-    desc: 'A lookout trains you to dodge for half the stamina. Unlocks safe travel home from the woods.',
+    desc: 'Halve the stamina cost of dodging. Use the atlas to revisit any discovered land.',
     cost: { wood: 6, stone: 8, gold: 14 },
   },
 }
@@ -48,8 +86,23 @@ export type SpotKind =
   | 'throne'
   | 'trail'
   | 'knight'
+  | 'route'
+  | 'site'
+  | 'speaker'
+  | 'relic'
+  | 'star'
+  | 'signal'
+  | 'letter'
 export type Spot = Point & { id: string; kind: SpotKind; name: string; sprite: number; height: number }
-const spots: Record<Zone, Spot[]> = { camp: [], woods: [], citadel: [] }
+const spots: Record<Zone, Spot[]> = {
+  camp: [],
+  woods: [],
+  citadel: [],
+  town: [],
+  coast: [],
+  frost: [],
+  sky: [],
+}
 // Actors start at 10, terrain landmarks use their own artwork in the map.
 function add(
   zone: Zone,
@@ -61,7 +114,7 @@ function add(
   height = 45,
   id: string = kind,
 ) {
-  spots[zone].push({ id, kind, x, y, name, sprite, height })
+  spots[zone].push({ id, kind, ...regionPoint(zone, x, y), name, sprite, height })
 }
 add('camp', 'bram', 567, 553, 'Bram', 14, 69)
 add('camp', 'fire', 484, 524, 'Campfire')
@@ -92,11 +145,168 @@ resources('camp', 'herbs', [292, 321], [991, 448], [628, 706], [1430, 579])
 resources('woods', 'wood', [260, 626], [705, 305], [1120, 784])
 resources('woods', 'stone', [549, 578], [966, 375], [877, 801])
 resources('woods', 'herbs', [340, 442], [1002, 693], [795, 589])
+// Atlas ids 30–38 are monsters, 40–48 are town props, and 50–61 are people and quest items.
+function road(from: Zone, to: Zone, x: number, y: number, sprite = 8) {
+  add(from, 'route', x, y, areas[to], sprite, sprite === 48 ? 113 : 80, 'to-' + to)
+}
+road('camp', 'town', 147, 505, 47)
+road('camp', 'coast', 880, 833)
+road('woods', 'coast', 857, 845)
+road('woods', 'frost', 1388, 486)
+road('town', 'camp', 1363, 488)
+road('town', 'coast', 749, 840)
+road('town', 'frost', 766, 169)
+road('town', 'sky', 174, 490, 48)
+road('coast', 'camp', 803, 118)
+road('coast', 'town', 141, 457)
+road('coast', 'woods', 1430, 343)
+road('frost', 'town', 801, 900)
+road('frost', 'woods', 1421, 457)
+road('frost', 'sky', 755, 178, 48)
+road('sky', 'frost', 184, 521, 48)
+road('sky', 'town', 768, 883, 48)
+add('town', 'speaker', 899, 513, 'Steward Ysra', 53, 86, 'ysra')
+add('coast', 'speaker', 623, 274, 'Captain Mara', 50, 78, 'mara')
+add('frost', 'speaker', 688, 720, 'Tor', 51, 78, 'tor')
+add('sky', 'speaker', 624, 706, 'Lio', 52, 83, 'lio')
+add('town', 'fire', 646, 532, 'Town hearth', 46, 85, 'hearth')
+add('town', 'letter', 362, 475, 'Lost dispatch', 57, 42, 'letter')
+const plots = [
+  [334, 377],
+  [1197, 375],
+  [366, 752],
+  [600, 752],
+  [1087, 751],
+  [948, 377],
+]
+district.forEach((b, i) =>
+  add(
+    'town',
+    'site',
+    plots[i][0],
+    plots[i][1],
+    ['Sawmill', 'Quarry', 'Farm', 'Market', 'Barracks', 'Royal keep'][i],
+    40 + i,
+    i === 5 ? 231 : 175,
+    b,
+  ),
+)
+for (const [i, [x, y]] of [
+  [327, 618],
+  [878, 733],
+  [1265, 329],
+].entries())
+  add('coast', 'relic', x, y, 'Singing shell', 54, 46, 'shell' + i)
+for (const [i, [x, y]] of [
+  [395, 643],
+  [896, 372],
+  [1168, 634],
+].entries())
+  add('frost', 'relic', x, y, 'Frost crystal', 55, 62, 'ice' + i)
+add('coast', 'signal', 1087, 614, 'Wreck bell', 46, 100, 'tide')
+add('frost', 'signal', 276, 294, 'Mine bell', 46, 100, 'mine')
+add('sky', 'signal', 773, 318, 'Orrery', -1, 121, 'orrery')
+add('sky', 'star', 375, 494, 'West star', 56, 72, 'west')
+add('sky', 'star', 1142, 497, 'East star', 56, 72, 'rising')
+add('sky', 'star', 770, 634, 'South star', 56, 72, 'low')
+add('coast', 'letter', 1130, 668, 'Captain’s log', 57, 48, 'log')
+add('frost', 'letter', 1193, 326, 'Undelivered letter', 57, 51, 'reply')
+add('coast', 'chest', 367, 355, 'Keeper’s cache', 7, 48, 'coastChest')
+add('frost', 'chest', 1335, 555, 'Snowbound cache', 7, 48, 'frostChest')
+add('sky', 'chest', 1122, 686, 'Celestial cache', 7, 48, 'skyChest')
+resources('coast', 'wood', [410, 387], [908, 563], [1234, 217], [747, 704])
+resources('coast', 'stone', [966, 258], [526, 526], [212, 551])
+resources('coast', 'herbs', [541, 203], [681, 438], [1325, 450], [478, 642])
+resources('frost', 'wood', [503, 751], [473, 420], [1042, 695])
+resources('frost', 'stone', [261, 475], [633, 294], [1134, 409], [928, 822])
+resources('frost', 'herbs', [703, 540], [344, 553], [911, 674])
 export { spots }
 
 type Polygon = number[][]
 // Coordinates are in the 1536 x 1024 terrain atlases, measured at the actor's feet.
 const terrain: Record<Zone, Polygon[]> = {
+  coast: [
+    [
+      [90, 441],
+      [240, 365],
+      [421, 319],
+      [550, 155],
+      [728, 138],
+      [805, 65],
+      [854, 148],
+      [1264, 175],
+      [1444, 336],
+      [1345, 566],
+      [1081, 722],
+      [1014, 809],
+      [703, 779],
+      [613, 823],
+      [526, 750],
+      [257, 713],
+      [143, 600],
+    ],
+  ],
+  frost: [
+    [
+      [92, 426],
+      [273, 254],
+      [484, 270],
+      [742, 104],
+      [978, 266],
+      [1253, 316],
+      [1448, 433],
+      [1296, 609],
+      [1158, 787],
+      [863, 863],
+      [775, 966],
+      [677, 860],
+      [396, 802],
+      [180, 569],
+    ],
+  ],
+  town: [
+    [
+      [91, 482],
+      [186, 302],
+      [286, 189],
+      [707, 187],
+      [763, 109],
+      [832, 185],
+      [1210, 177],
+      [1398, 356],
+      [1453, 494],
+      [1258, 811],
+      [824, 885],
+      [750, 974],
+      [689, 883],
+      [278, 855],
+      [155, 604],
+    ],
+    [
+      [713, 469],
+      [771, 448],
+      [820, 471],
+      [798, 512],
+      [737, 514],
+    ],
+  ],
+  sky: [
+    [
+      [100, 523],
+      [336, 341],
+      [603, 308],
+      [758, 266],
+      [1071, 305],
+      [1339, 407],
+      [1415, 506],
+      [1155, 674],
+      [865, 806],
+      [804, 937],
+      [699, 908],
+      [646, 782],
+      [391, 695],
+    ],
+  ],
   camp: [
     [
       [92, 481],
@@ -207,6 +417,7 @@ function inside(p: Point, poly: Polygon) {
 }
 export function walkable(zone: Zone, built: Building[], p: Point) {
   const polygons = terrain[zone]
+  if (scale[zone] !== 1) p = pt(p.x / scale[zone], p.y / scale[zone])
   if (!inside(p, polygons[0])) return false
   for (let i = 1; i < polygons.length; i++) if (inside(p, polygons[i])) return false
   if (zone === 'camp')
@@ -217,6 +428,9 @@ export function walkable(zone: Zone, built: Building[], p: Point) {
   return true
 }
 
+export function onPlot(p: Point, plot: Spot) {
+  return Math.abs(p.x - plot.x) < plot.height * 0.438 && p.y < plot.y + 3 && p.y > plot.y - plot.height * 0.46
+}
 export function clearLine(a: Point, b: Point, can: (p: Point) => boolean) {
   const n = Math.ceil(dist(a, b) / 1.5)
   for (let i = 1; i <= n; i++)

@@ -1,0 +1,261 @@
+import { dir, dist, pt, regionPoint, step, type Point, type Spot } from './world.ts'
+import type { Game, Enemy } from './game.ts'
+import { count, starOrder, locked } from './realm.ts'
+import type { Zone } from './world.ts'
+export const creatures = {
+  crab: { name: 'Reef crab', hp: 78, speed: 85, hit: 14, range: 110, art: 30, h: 58 },
+  corsair: { name: 'Lost corsair', hp: 110, speed: 115, hit: 19, range: 141, art: 31, h: 82 },
+  serpent: { name: 'Tide Queen', hp: 560, speed: 125, hit: 22, range: 283, art: 32, h: 158 },
+  lynx: { name: 'Snow leopard', hp: 88, speed: 163, hit: 15, range: 160, art: 33, h: 67 },
+  golem: { name: 'Frost golem', hp: 155, speed: 74, hit: 26, range: 132, art: 34, h: 95 },
+  stag: { name: 'Rimehart', hp: 670, speed: 147, hit: 25, range: 286, art: 35, h: 175 },
+  wisp: { name: 'Star wisp', hp: 99, speed: 104, hit: 18, range: 322, art: 36, h: 64 },
+  sentinel: { name: 'Sun sentinel', hp: 187, speed: 117, hit: 26, range: 199, art: 37, h: 93 },
+  owl: { name: 'Astral Warden', hp: 1000, speed: 122, hit: 32, range: 339, art: 38, h: 184 },
+}
+export function isBoss(f: Enemy) {
+  return ['king', 'stag', 'serpent', 'owl'].includes(f.kind)
+}
+type NewKind = keyof typeof creatures
+export function isNew(f: Enemy): f is Enemy & { kind: NewKind } {
+  return Object.hasOwn(creatures, f.kind)
+}
+const patrols: Partial<Record<Zone, [NewKind, number, number][]>> = {
+  coast: [
+    ['crab', 352, 570],
+    ['crab', 562, 651],
+    ['crab', 863, 681],
+    ['corsair', 1113, 482],
+    ['corsair', 1228, 290],
+    ['crab', 815, 393],
+    ['corsair', 418, 355],
+  ],
+  frost: [
+    ['lynx', 446, 612],
+    ['lynx', 874, 476],
+    ['golem', 930, 357],
+    ['golem', 1120, 620],
+    ['lynx', 1110, 736],
+    ['golem', 450, 339],
+    ['lynx', 1200, 427],
+  ],
+  sky: [
+    ['sentinel', 409, 465],
+    ['wisp', 359, 397],
+    ['wisp', 1114, 432],
+    ['sentinel', 1002, 578],
+    ['wisp', 761, 402],
+  ],
+}
+const guardians = {
+  coast: ['serpent', 'tide', 954, 578],
+  frost: ['stag', 'mine', 467, 375],
+  sky: ['owl', 'orrery', 770, 501],
+} as const
+export function summon(g: Game) {
+  const z = g.s.zone
+  if (z !== 'coast' && z !== 'frost' && z !== 'sky') return
+  const [boss, key, x, y] = guardians[z]
+  if (!g.has(key) || g.has(boss)) return
+  const p = regionPoint(z, x, y)
+  g.spawn(boss, boss, p.x, p.y)
+}
+export function populateLands(g: Game) {
+  const z = g.s.zone
+  patrols[z]?.forEach(([kind, x, y], i) => {
+    const pos = regionPoint(z, x, y)
+    if (!g.s.dead.includes(z + i)) g.spawn(kind, z + i, pos.x, pos.y)
+  })
+  summon(g)
+}
+export function expedition(g: Game, m: Spot) {
+  const { id, kind } = m
+  if (kind === 'site') g.open(m.id === 'market' && g.s.realm.ranks.market ? 'market' : 'kingdom')
+  if (kind === 'speaker') {
+    g.speaker = id
+    g.open('story')
+  }
+  if (kind === 'route') {
+    const dest = id.slice(3) as Zone
+    const reason = locked(g, dest)
+    if (reason) g.tell(reason)
+    else g.askTravel(dest)
+  }
+  if (g.has(id)) return
+  if (kind === 'letter' || kind === 'relic') {
+    const shell = id.startsWith('shell')
+    if (kind === 'relic' && !g.has(shell ? 'mara' : 'tor')) {
+      g.tell(shell ? 'Ask Mara about the shells first' : 'Speak to Tor first')
+      return
+    }
+    g.flag(id)
+    g.earn(14)
+    g.sound('reward')
+    g.effect('burst', m, '#ffdc83')
+    if (kind === 'letter')
+      g.tell(
+        (
+          {
+            letter: 'Ysra’s note · “The mail ship ran aground. Check the wreck.”',
+            log: 'Ship’s log · “Last delivery to the glacier, beneath the purple ice.”',
+            reply: 'A sealed reply for Ysra · Collect all three letters.',
+          } as Record<string, string>
+        )[id],
+      )
+    else g.float(m, m.name + ' ' + count(g, shell ? 'shell' : 'ice') + '/3')
+  }
+  if (kind === 'star') {
+    if (!g.has('lio')) {
+      g.tell('Speak to Lio first')
+      return
+    }
+    if (g.s.realm.stars === 3) return
+    if (id === starOrder[g.s.realm.stars]) {
+      g.s.realm.stars++
+      g.sound('reward')
+      g.effect('ring', m, '#ffdd45', 0.6, 92)
+      g.tell('Constellation · ' + g.s.realm.stars + '/3')
+    } else {
+      g.s.realm.stars = 0
+      g.tell('The stars go dark · Start in the east')
+    }
+  }
+  if (kind === 'signal') {
+    if ((id === 'tide' ? count(g, 'shell') : id === 'mine' ? count(g, 'ice') : g.s.realm.stars) !== 3) {
+      g.tell('Follow the region quest before ringing the bell')
+      return
+    }
+    g.flag(id)
+    g.heal(g.maxHp)
+    g.effect('ring', m, '#fff2ab', 1, 280)
+    summon(g)
+    g.sound('rift')
+    g.shake = 0.22
+  }
+}
+
+// The renderer and simulation use the same attack geometry.
+export function pattern(f: Enemy) {
+  const phase = f.enraged,
+    a = dir(f, f.target)
+  const angles: number[] = [],
+    circles: Point[] = []
+  let charge = false,
+    color = '#ff8050'
+  function fan(n: number, spread: number) {
+    for (let i = 0; i < n; i++) angles.push(a + (i - (n - 1) / 2) * spread)
+  }
+  function ring(n: number) {
+    for (let i = 0; i < n; i++) angles.push(a + (i * 2 * Math.PI) / n)
+  }
+  switch (f.kind) {
+    case 'serpent':
+      color = '#36fbdc'
+      if (f.turn % 2) fan(phase ? 7 : 5, 0.23)
+      else {
+        circles.push(f.target, step(f.target, a + Math.PI / 2, 132), step(f.target, a - Math.PI / 2, 132))
+        if (phase) ring(8)
+      }
+      break
+    case 'stag':
+      color = '#638cff'
+      if (f.turn % 2) charge = true
+      else {
+        ring(phase ? 14 : 9)
+        circles.push(f.target)
+      }
+      break
+    case 'owl':
+      color = '#db7dff'
+      if (f.turn % 3 === 1) ring(phase ? 18 : 12)
+      else if (f.turn % 3 === 2) fan(phase ? 9 : 5, 0.26)
+      else {
+        circles.push(f.target)
+        for (let i = 0; i < 4; i++) circles.push(step(f.target, (Math.PI * i) / 2, 172))
+      }
+      if (phase && f.turn % 3 !== 0) circles.push(f.target)
+      break
+    case 'wisp':
+      color = '#da78ff'
+      fan(3, 0.29)
+      break
+    case 'lynx':
+    case 'sentinel':
+      charge = true
+      break
+    default:
+      circles.push(f.kind === 'crab' || f.kind === 'golem' ? pt(f.x, f.y) : f.target)
+  }
+  return { angles, circles, charge, color }
+}
+export function segmentDistance(p: Point, a: Point, b: Point) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y
+  const u = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+  return dist(p, pt(a.x + dx * u, a.y + dy * u))
+}
+export function threatens(f: Enemy, p: Point) {
+  if (!isNew(f))
+    return f.kind !== 'bat' && !(f.kind === 'king' && f.turn % 3 === 0) && dist(f.target, p) < f.radius
+  const { circles, charge } = pattern(f)
+  return (charge && segmentDistance(p, f, f.target) < f.radius) || circles.some((q) => dist(p, q) < f.radius)
+}
+export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
+  const data = creatures[f.kind],
+    boss = isBoss(f)
+  const d = dist(f, g.p)
+  if (!f.active && (boss || g.s.wave || d < (f.kind === 'wisp' ? 295 : 225))) f.active = true
+  if (!f.active) return
+  if (boss && !f.enraged && f.hp <= f.max / 2) {
+    f.enraged = true
+    g.tell(
+      (
+        {
+          serpent: 'High tide · Watch the gaps between waves',
+          stag: 'Whiteout · Dodge across the charge',
+          owl: 'Eclipse · Keep moving between volleys',
+        } as Record<string, string>
+      )[f.kind],
+    )
+    g.effect('ring', f, pattern(f).color, 0.7, 225)
+  }
+  if (f.wind > 0) {
+    f.wind -= dt
+    if (f.wind > 0) return
+    const { angles, circles, charge, color } = pattern(f)
+    const a = dir(f, f.target)
+    if (threatens(f, g.p)) g.damageHero(data.hit, f)
+    if (charge) {
+      const distance = dist(f, f.target)
+      for (let i = 0; i < distance; i += 27) g.effect('dash', step(f, a, i), color, 0.34, 32)
+      g.move(f, a, distance)
+    }
+    for (const angle of angles)
+      g.shots.push({ x: f.x, y: f.y, angle, hostile: true, dmg: data.hit, ttl: 3, color })
+    for (const q of circles) {
+      g.effect('ring', q, color, 0.32, f.radius)
+      g.effect('burst', q, color, 0.45, f.radius)
+    }
+    if (boss) g.shake = 0.1
+    f.cool = boss ? (f.enraged ? 0.51 : 0.87) : 1.04
+    return
+  }
+  if (d <= data.range && f.cool <= 0) {
+    f.turn++
+    f.target = { ...g.p }
+    f.windMax = f.wind = boss ? (f.enraged ? 0.62 : 0.87) : 0.58
+    f.radius =
+      f.kind === 'stag'
+        ? 58
+        : f.kind === 'golem'
+          ? 147
+          : f.kind === 'crab'
+            ? 116
+            : pattern(f).charge
+              ? 47
+              : 92
+  } else if (d > data.range * 0.65 && f.hurt <= 0) {
+    g.move(f, dir(f, g.p), data.speed * dt * (f.enraged ? 1.36 : 1))
+  }
+  for (const other of g.foes) if (other !== f && dist(f, other) < 54) g.move(f, dir(other, f), dt * 57)
+}

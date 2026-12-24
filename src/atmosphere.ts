@@ -1,0 +1,160 @@
+import type { View } from './render.ts'
+import { scale, spots, regionPoint, district } from './world.ts'
+import { frontier, starOrder } from './realm.ts'
+
+type DrawList = [number, () => void][]
+export function scenery(view: View, draws: DrawList) {
+  const { g, c } = view,
+    t = view.reduced ? 0 : g.time,
+    z = g.s.zone
+  // Moving residents stay on the grass paths, and sort with the player by ground contact.
+  function walk(n: number, x: number, y: number, size: number, range: number, speed: number, phase: number) {
+    const p = regionPoint(z, x + range * Math.sin(t * speed + phase), y + 4 * Math.sin(2 * t * speed + phase))
+    draws.push([
+      p.y,
+      () =>
+        view.sprite(
+          n,
+          p.x,
+          p.y - (view.reduced ? 0 : Math.abs(Math.sin(t * 7 + phase)) * 3),
+          size,
+          Math.cos(t * speed + phase) < 0,
+        ),
+    ])
+  }
+  if (z === 'camp') {
+    walk(58, 405, 615, 31, 49, 0.6, 0)
+    walk(58, 367, 630, 24, 41, 0.62, 1)
+    if (g.has('lodge')) walk(60, 706, 309, 58, 77, 0.47, 0)
+  }
+  if (z === 'town') {
+    const r = g.s.realm.ranks
+    const rank = district.reduce((sum, b) => sum + r[b], 0)
+    for (let i = 0; i < Math.min(7, rank); i++)
+      walk(60, 425 + 624 * (i % 2), 464 + (i % 3) * 34, 57, 162, 0.3 + i * 0.021, i * 1.43)
+    if (r.barracks) {
+      walk(61, 771, 239, 69, 115, 0.43, 0)
+      walk(61, 1106, 781, 67, 121, 0.36, 3)
+    }
+    if (r.farm) for (let i = 0; i < 4; i++) walk(58, 365, 780 + i * 10, 28, 65, 0.58 + i * 0.07, i * 1.56)
+    if (r.market) walk(59, 494, 559, 81, 173, 0.22, 0)
+    for (const m of spots.town) {
+      if (m.kind !== 'site') continue
+      const i = district.indexOf(m.id as (typeof district)[number])
+      const v = r[district[i]]
+      if (!v) {
+        c.save()
+        c.strokeStyle = '#fff1b57a'
+        c.lineWidth = 2
+        c.setLineDash([9, 8])
+        c.strokeRect(m.x - 88, m.y - 92, 176, 94)
+        c.restore()
+        view.sprite(47, m.x, m.y, 84)
+        view.text(m.x, m.y + 17, m.name, '#fff6ce', 16)
+      } else {
+        if (v === 2) draws.push([m.y + 1, () => view.sprite(47, m.x + 88, m.y, 93)])
+        if (i === 0 || i === 4)
+          for (let j = 0; j < 6; j++) {
+            const q = (j / 6 + t * 0.27) % 1
+            view.oval(
+              m.x - 24 + q * 30,
+              m.y - m.height + 10 - q * 58,
+              6 + q * 10,
+              7 + q * 8,
+              'rgba(246,242,229,' + 0.34 * (1 - q) + ')',
+            )
+          }
+      }
+    }
+    for (let i = 0; i < 10; i++) {
+      const k = (i / 10 + 0.75 * t) % 1
+      view.oval(960 + Math.sin(i * 4) * k * 37, 539 - 98 * k * (1 - k) + 39 * k, 2, 4, '#a2f1ffbf')
+    }
+  }
+  if (z === 'sky') {
+    for (const m of spots.sky)
+      if (m.kind === 'star' && starOrder.indexOf(m.id) < g.s.realm.stars) {
+        view.light(m.x, m.y - 43, 100, '#ffde67c9')
+        c.save()
+        c.strokeStyle = '#ffe783bb'
+        c.lineWidth = 3
+        c.setLineDash([12, 7])
+        c.lineDashOffset = -t * 25
+        c.beginPath()
+        c.moveTo(m.x, m.y)
+        c.lineTo(969, 611)
+        c.stroke()
+        c.restore()
+      }
+  }
+}
+export function weather(v: View) {
+  const { g, c, left, top, vw, vh } = v
+  const t = v.reduced ? 0 : g.time,
+    z = g.s.zone
+  if (v.reduced) return
+  c.save()
+  if (z === 'frost') {
+    for (let i = 0; i < 192; i++) {
+      const x = left + ((i * 337 + 1700 + Math.sin(t + i) * 13 + t * (13 + (i % 21))) % vw)
+      const y = top + ((i * 557 + t * (33 + (i % 56))) % vh)
+      const r = (i % 3) + 1
+      c.fillStyle = i % 4 ? '#fffffff0' : '#dfedffdc'
+      c.fillRect(x, y, r, r * 1.5)
+    }
+  } else if (z === 'coast') {
+    const size = scale.coast
+    for (let i = 0; i < 106; i++) {
+      const x = (i * 97) % 1536,
+        y = 909 + ((i * 103) % 107)
+      c.globalAlpha = 0.7 * Math.max(0, Math.sin(t * 3 + i * 33))
+      c.fillStyle = '#fdffff'
+      c.fillRect((x + 6 * Math.sin(t * 2 + i)) * size, y * size, 6 + (i % 20), 3)
+    }
+  } else if (z === 'camp' || z === 'town' || z === 'woods') {
+    if (g.hour < 18 && g.hour > 6) {
+      c.globalCompositeOperation = 'screen'
+      for (let i = 0; i < 5; i++) {
+        const x = left + vw * (i * 0.19 + 0.15) + Math.sin(t * 0.31 + i) * 16
+        const beam = c.createLinearGradient(x, top, x, top + vh * 0.68)
+        beam.addColorStop(0, '#fff3b41e')
+        beam.addColorStop(1, '#fff3b400')
+        c.beginPath()
+        c.moveTo(x, top)
+        c.lineTo(x + 18 + 9 * i, top)
+        c.lineTo(x - vh * 0.31 + 74, top + vh * 0.73)
+        c.lineTo(x - vh * 0.31 - 42, top + vh * 0.73)
+        c.fillStyle = beam
+        c.fill()
+      }
+    }
+  }
+  c.restore()
+  if (z === 'sky' || z === 'camp' || z === 'town') {
+    const blossom = z === 'sky'
+    for (let i = 0; i < (blossom ? 86 : 22); i++) {
+      const x = (i * 321 + Math.sin(i + t * 0.88) * 26 + t * (14 + (i % 12))) % (1536 * scale[z])
+      const y = (i * 715 + t * (16 + (i % 19))) % (1024 * scale[z])
+      c.save()
+      c.translate(x, y)
+      c.rotate(i + t * 0.88)
+      c.fillStyle = blossom ? '#ffaddfee' : i % 2 ? '#ffd44ccc' : '#d3ee61ac'
+      c.fillRect(-4, 0, 8, 2 + 2 * Math.sin(t * 3 + i))
+      c.restore()
+    }
+  }
+  if ((frontier(z) && z !== 'sky' && z !== 'frost') || z === 'camp') {
+    for (let i = 0; i < 3; i++) {
+      const x = left + ((t * 74 + 36 * i) % (vw + 420)) - 230
+      const y = top + vh * 0.32 + Math.sin(t * 0.8) * 29 + 19 * i
+      const flap = Math.cos(7 * t + i) * 7
+      c.beginPath()
+      c.moveTo(x - 12, y - flap)
+      c.lineTo(x, y)
+      c.lineTo(x + 10, y - flap + 2)
+      c.lineWidth = 3
+      c.strokeStyle = '#241f304f'
+      c.stroke()
+    }
+  }
+}

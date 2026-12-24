@@ -15,7 +15,23 @@ import {
   Check,
   type IconNode,
 } from 'lucide'
-import { Game, type Page } from './game.ts'
+import {
+  chart,
+  descriptions,
+  locked,
+  travelRule,
+  price,
+  sites,
+  prerequisite,
+  trade,
+  yields,
+  population,
+  regionalAction,
+} from './realm.ts'
+import { audience, chronicles } from './chronicle.ts'
+import { district, spots, relations, type Zone, type Item } from './world.ts'
+import { isBoss } from './encounters.ts'
+import { beasts, Game, type Page } from './game.ts'
 import { areas, buildings, plans, items, labels, itemArt, clamp, type Cost, type Building } from './world.ts'
 import { View } from './render.ts'
 
@@ -29,7 +45,11 @@ const action = (id: string, name: string, disabled = false, cls = '') =>
   `<button class="action ${cls}" data-act="${id}" ${disabled ? 'disabled' : ''}>${name}</button>`
 const key = (k: string) => `<kbd>${k}</kbd>`
 const pad = (n: number) => String(n).padStart(2, '0')
-const portrait = (n: number) => `<i class="portrait p${n}"></i>`
+const picture = (sheet: 'kingdom' | 'people', i: number) => {
+  const cols = sheet === 'kingdom' ? 3 : 4
+  return `<i class="illustration ${sheet}" style="--cols:${cols};--ix:${i % cols};--iy:${Math.floor(i / cols)}"></i>`
+}
+const portrait = (n: number) => (n >= 50 ? picture('people', n - 50) : `<i class="portrait p${n}"></i>`)
 function slots(entries: [string, string, string, number][]) {
   return entries
     .map(([id, name, k, n]) =>
@@ -46,10 +66,12 @@ const instruction = `<div class="keylist">
  <span>Frost nova / tonic</span><b>Q / F</b>
  <span>Pack / build</span><b>I / B</b>
  <span>Journal / map</span><b>J / M</b>
+ <span>World atlas / kingdom</span><b>G / K</b>
  <span>Pause / back</span><b>Esc</b>
 </div><p>Tap the quest to follow it. On touchscreens, drag to move and tap enemies to keep attacking. A third hit in quick succession triggers a finisher. Dodge just before a red circle fills to recover the stamina cost and ready an instant finisher.</p>`
 
 export class UI {
+  selection?: Zone
   g: Game
   view: View
   dialog = element<HTMLDialogElement>('dialog')
@@ -80,6 +102,7 @@ export class UI {
       ${button('controls', 'Settings & controls', icon(Settings, 23), 'frame square')}
       ${button('pause', 'Pause [Esc]', icon(Pause, 23), 'frame square')}
     </div>
+    <div id="realmnav">${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}</div>
     <div id="books">${slots([
       ['pack', 'Backpack', 'I', 8],
       ['build', 'Build', 'B', 10],
@@ -133,7 +156,7 @@ export class UI {
     }
     const near = g.near(),
       goal = g.objective
-    const boss = g.foes.find((f) => f.kind === 'king')
+    const boss = g.foes.find(isBoss)
     const stamp = [
       boss?.hp,
       s.hp,
@@ -162,7 +185,7 @@ export class UI {
     element('boss').hidden = !boss
     if (boss)
       element('boss').innerHTML =
-        `<strong>The Bell Keeper</strong><span>${Math.ceil((100 * boss.hp) / boss.max)}%</span><div class="meter health"><i style="width:${(boss.hp / boss.max) * 100}%"></i></div>`
+        `<strong>${beasts[boss.kind].name}</strong><span>${Math.ceil((100 * boss.hp) / boss.max)}%</span><div class="meter health"><i style="width:${(boss.hp / boss.max) * 100}%"></i></div>`
 
     element('lv').textContent = 'Lv. ' + g.level
     element('life').style.width = (s.hp / g.maxHp) * 100 + '%'
@@ -188,15 +211,21 @@ export class UI {
     use.hidden = !near
     if (near) {
       const verb =
-        near.sprite >= 10
-          ? 'Talk to '
-          : near.sprite >= 3 && near.sprite <= 5
-            ? 'Gather '
-            : near.kind === 'chest'
-              ? 'Open '
-              : near.sprite === 8
-                ? 'Travel to '
-                : ''
+        near.kind === 'site'
+          ? 'Manage '
+          : near.kind === 'relic' || near.kind === 'letter'
+            ? 'Collect '
+            : near.kind === 'star'
+              ? 'Light '
+              : near.kind === 'speaker' || (near.sprite >= 10 && near.sprite < 18)
+                ? 'Talk to '
+                : near.sprite >= 3 && near.sprite <= 5
+                  ? 'Gather '
+                  : near.kind === 'chest'
+                    ? 'Open '
+                    : near.sprite === 8 || near.kind === 'route'
+                      ? 'Travel to '
+                      : ''
       use.innerHTML = key('E') + verb + near.name
     }
     const msg = element('message')
@@ -218,6 +247,8 @@ export class UI {
   panel() {
     const { g, dialog: d } = this,
       { s, page } = g
+    if (page !== 'atlas') this.selection = undefined
+    d.classList.toggle('wide', page === 'atlas' || page === 'kingdom')
     this.lastPage = page
     this.lastStamp = ''
     if (!page) {
@@ -235,6 +266,109 @@ export class UI {
     const quote = (t: string) => `<p class="quote">“${t}”</p>`
     const supplies = `<div class="supplies">${items.map((k) => `<div>${art(itemArt[k], 42)}<b>${s.bag[k]}</b><small>${labels[k]}</small></div>`).join('')}</div>`
     switch (page) {
+      case 'atlas': {
+        const selected = this.selection ?? s.zone
+        const reason = travelRule(g, selected)
+        const zones = Object.keys(areas) as Zone[]
+        const routes = relations[s.zone].map((z) => areas[z]).join(' · ')
+        const pins = zones
+          .map((z) => {
+            const [x, y] = chart[z]
+            const state =
+              z === s.zone ? 'here' : locked(g, z) ? 'sealed' : s.realm.visited.includes(z) ? 'visited' : ''
+            return `<button style="left:${x}%;top:${y}%" class="pin ${state} ${selected === z ? 'picked' : ''}" aria-pressed="${selected === z}" data-act="pin-${z}"><i></i>${areas[z]}</button>`
+          })
+          .join('')
+        show(
+          'World atlas',
+          `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas.webp')}">${pins}</div>
+          <div class="trip"><div><strong>${areas[selected]}</strong><p>${selected === s.zone ? 'Roads to ' + routes : reason || descriptions[selected]}</p></div>${selected === s.zone ? go('Local map', 'map') : action('go-' + selected, 'Travel', !!reason)}</div>`,
+          go('Kingdom', 'kingdom') + go('Star Roads', 'roads') + go('Close'),
+          'Emberfall · ' + s.realm.visited.length + ' / 7 discovered',
+        )
+        break
+      }
+      case 'kingdom': {
+        const income = yields(s)
+        const ranks = s.realm.ranks
+        const incomeText = items
+          .filter((k) => income[k])
+          .map((k) => `<span>${art(itemArt[k], 24)}+${income[k]}</span>`)
+          .join('')
+        const stat = `<div class="census"><b>${population(s)} residents</b><span>${district.filter((b) => ranks[b]).length}/6 plots</span>${incomeText || '<span>No daily income</span>'}</div>`
+        const tip =
+          s.zone !== 'town'
+            ? 'Travel to Crownstead to manage these plots.'
+            : !g.has('charter')
+              ? 'Meet Ysra at the fountain to claim your building grant.'
+              : 'Materials arrive each dawn. Rest by the fountain to advance a day.'
+        const cards = district
+          .map((b, i) => {
+            const rank = ranks[b],
+              cost = price(s, b),
+              reason = prerequisite(g, b)
+            return `<div class="plot">${picture('kingdom', i)}<div><strong>${spots.town.find((m) => m.id === b)!.name} ${['', 'I', 'II'][rank]}</strong>
+             <p>${sites[b].benefit}</p>${rank < 2 ? this.cost(cost) : ''}${reason && b === 'castle' && rank < 2 && s.zone === 'town' && g.has('charter') ? `<small>${reason}</small>` : ''}</div>${rank === 2 ? icon(Check) : action('raise-' + b, rank ? 'Upgrade' : 'Build', !!reason || !g.afford(cost))}</div>`
+          })
+          .join('')
+        show(
+          'Crownstead',
+          stat + `<p class="tip">${tip}</p><div class="plots">${cards}</div>`,
+          (s.zone === 'town' && ranks.market ? go('Trade', 'market') : '') +
+            (s.zone === 'town' ? go('Rest', 'fire') : go('World atlas', 'atlas')) +
+            go('Camp buildings', 'build'),
+          s.realm.order
+            ? s.realm.order === 'shelter'
+              ? 'Haven charter'
+              : 'Vanguard charter'
+            : 'The royal district',
+        )
+        break
+      }
+      case 'market':
+        show(
+          'Market',
+          supplies +
+            Object.entries(trade)
+              .map(([k, cost]) =>
+                this.card(
+                  itemArt[k as Item],
+                  k === 'gold' ? 'Sell a bundle' : 'Buy ' + (k === 'herbs' ? 2 : 3) + ' ' + labels[k as Item],
+                  k === 'gold' ? 'Trade timber and stone for 5 gold.' : 'Restock from the caravan.',
+                  action('buy-' + k, 'Trade', !g.afford(cost)),
+                  cost,
+                ),
+              )
+              .join(''),
+          go('Kingdom', 'kingdom') + go('Done'),
+          'Crownstead · Caravan',
+        )
+        break
+      case 'story': {
+        const info = audience(g)
+        show(
+          info.name,
+          quote(info.speech) + '<p>' + info.hint + '</p>',
+          info.choices.map(([id, label]) => go(label, id)).join('') || go(),
+          info.role,
+          info.portrait,
+        )
+        break
+      }
+      case 'roads': {
+        const list = chronicles(g)
+        show(
+          'The Star Roads',
+          list
+            .map(([name, desc, done], i) =>
+              this.card([15, 9, 12, 7, 0, 14, 11][i], name, desc, done ? icon(Check) : ''),
+            )
+            .join(''),
+          go('World atlas', 'atlas') + go('Hollow Bell', 'journal'),
+          'Quests · ' + list.filter((e) => e[2]).length + ' / ' + list.length + ' complete',
+        )
+        break
+      }
       case 'bram': {
         const known = g.has('bram')
         const line = s.ending
@@ -269,10 +403,10 @@ export class UI {
         break
       case 'fire':
         show(
-          'Campfire',
-          '<p>Rest until morning to refill health and stamina. Timber, stone and sunleaf return to both regions. Opened chests stay empty.</p>',
+          s.zone === 'town' ? 'Town hearth' : 'Campfire',
+          '<p>Rest until morning to refill health and stamina. Timber, stone and sunleaf return across the realm. Your district sends its daily production. Opened chests stay empty.</p>',
           go('Rest until dawn', 'rest') + go('Brew tonics', 'pack'),
-          'Briar Glen',
+          areas[s.zone],
         )
         break
       case 'build':
@@ -305,7 +439,7 @@ export class UI {
                 )
               })
               .join(''),
-          go('Back to game'),
+          go('Kingdom', 'kingdom') + go('Back to game'),
           'Briar Glen · ' + s.built.length + '/3 structures',
         )
         break
@@ -392,7 +526,7 @@ export class UI {
                 ? 'Pip follows you and heals you during battle.'
                 : 'Find a fox in the glen. Offer him two sprigs of sunleaf.',
             ),
-          go('Follow objective', 'track'),
+          go('The Star Roads', 'roads') + go('Follow objective', 'track'),
           'The Hollow Bell · Chapter ' + (chapter + 1),
         )
         break
@@ -401,7 +535,8 @@ export class UI {
         show(
           areas[s.zone],
           `<canvas id="largeMap" width="900" height="600"></canvas><p class="legend">◆ Objective　 <em>● Gate</em>　 <b>● Enemy</b>　 ▲ You</p>`,
-          go('Follow objective', 'track') +
+          go('World atlas', 'atlas') +
+            go('Follow objective', 'track') +
             (s.zone === 'woods' && g.has('tower') ? go('Travel home', 'home') : ''),
           'Valley map',
         )
@@ -409,12 +544,7 @@ export class UI {
         break
       case 'travel': {
         const dest = g.travelTo
-        const description =
-          dest === 'camp'
-            ? 'Return to the hearth. Your supplies and completed quests travel with you.'
-            : dest === 'woods'
-              ? 'Claw marks score the far side of the bridge. Elin’s trail bends toward a hollow tree.'
-              : 'The road ends at a throne of glass. The Bell Keeper is waiting.'
+        const description = descriptions[dest]
         show(
           areas[dest],
           `<img class="destination" alt="" src="${asset('/art/' + dest + '.webp')}"><p>${description}</p>` +
@@ -482,7 +612,7 @@ export class UI {
           'Trials of the Bell',
           '<p>' +
             g.trialGift +
-            '</p><p>Face endless waves of stronger foes. A Keeper arrives every fourth wave. Clearing a wave restores 44 HP. Leave through the southern gate to return home.</p>',
+            '</p><p>Face endless waves of stronger foes. Every fourth wave brings a boss. Guardians you defeat on the Star Roads join the rotation. Clearing a wave restores 44 HP. Leave through the southern gate to return home.</p>',
           go('Start trial', 'trial'),
           'Best wave · ' + s.record,
         )
@@ -529,7 +659,9 @@ export class UI {
       this.back()
       return
     }
-    if (id === 'track') g.track()
+    if (id.startsWith('pin-')) this.selection = id.slice(4) as Zone
+    else if (['atlas', 'kingdom', 'roads', 'market', 'fire'].includes(id)) g.open(id as Page)
+    else if (id === 'track') g.track()
     else if (id.startsWith('build-')) g.build(id.slice(6) as Building)
     else if (id === 'brew' || id === 'forge') g.craft(id)
     else if (id === 'drink') g.drink()
@@ -537,6 +669,7 @@ export class UI {
       g.open(id as Page)
     else if (id === 'motion') this.view.reduced = !this.view.reduced
     else if (id === 'audio') this.muted = !this.muted
+    else if (['story', 'atlas', 'market', 'kingdom'].includes(g.page ?? '')) regionalAction(g, id)
     else g.choose(id)
     this.panel()
   }

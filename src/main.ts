@@ -106,6 +106,8 @@ const shortcuts: Record<string, string> = {
   e: 'interact',
   shift: 'dodge',
   b: 'build',
+  g: 'atlas',
+  k: 'kingdom',
   i: 'pack',
   j: 'journal',
   m: 'map',
