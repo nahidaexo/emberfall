@@ -22,6 +22,20 @@ export function field(v: View, draws: DrawList) {
   const { c, g } = v
   const t = v.reduced ? 0 : g.time
   const { id } = b
+  if (b.grand) {
+    c.fillStyle = id === 'dunes' ? '#60253335' : id === 'pass' ? '#122b4145' : '#1e104535'
+    c.fillRect(0, 0, 1536 * v.size, 1024 * v.size)
+    for (const p of b.markers) {
+      draws.push([320, () => v.sprite(107, p.x, 320, 112)])
+      v.light(p.x, 290, 94, '#ff845ba8')
+    }
+    if (!v.reduced)
+      for (let j = 0; j < 63; j++) {
+        const x = (j * 173 + t * 28) % 2490,
+          y = 1550 - ((t * (25 + (j % 77)) + j * 347) % 1530)
+        v.glint(x, y, 2 + (j % 4), id === 'eclipse' ? '#ffaddbcc' : '#fff0a7ae')
+      }
+  }
   if (id === 'dawn') {
     c.fillStyle = 'rgba(45,22,80,.27)'
     c.fillRect(0, 0, 1536, 1024)
@@ -83,46 +97,47 @@ export function field(v: View, draws: DrawList) {
   }
   for (const shot of b.flights) if (shot.kind === 'fire') warning(v, shot.to, 112, shot.t / shot.life)
   for (const u of b.armyAlive)
-    draws.push([
-      u.y,
-      () => {
-        const face = Math.cos(u.face) < 0
-        const arc = v.reduced ? 0 : Math.sin(Math.PI * clamp(u.swing / 0.32, 0, 1))
-        const hop = v.reduced || !u.moving ? 0 : Math.abs(Math.sin(t * 11 + u.slot)) * 5
-        const h = u.kind === 'guard' ? 66 : 60
-        if (b.rallyTime > 0) v.light(u.x, u.y - 30, 62, '#fbe4799c')
-        v.oval(u.x, u.y, 23, 8, '#86eeffdd', 2)
-        if (u.kind === 'medic' || v.reduced)
-          v.sprite(
-            u.kind === 'guard' ? 80 : u.kind === 'bow' ? 81 : 82,
-            u.x + arc * 12 * Math.cos(u.face),
-            u.y - hop + arc * 8 * Math.sin(u.face),
-            h,
-            face,
-          )
-        else {
-          v.oval(u.x, u.y - 3, 23, 7, '#150f204d')
-          const pose =
-            u.swing > 0
-              ? 3
-              : !u.moving && u.cool >= 0 && u.cool < 0.23
-                ? 2
-                : u.moving
-                  ? Math.floor(t * 6 + u.slot) % 2
-                  : 0
-          troopPose(
-            v,
-            u.kind === 'guard' ? 22 : 23,
-            pose,
-            u.x + arc * 10 * Math.cos(u.face),
-            u.y - hop,
-            h,
-            face,
-          )
-        }
-        bar(v, u.x, u.y - h - 12 - hop, 42, u.hp / u.max, '#64e9ff')
-      },
-    ])
+    if (v.inFrame(u))
+      draws.push([
+        u.y,
+        () => {
+          const face = Math.cos(u.face) < 0
+          const arc = v.reduced ? 0 : Math.sin(Math.PI * clamp(u.swing / 0.32, 0, 1))
+          const hop = v.reduced || !u.moving ? 0 : Math.abs(Math.sin(t * 11 + u.slot)) * 5
+          const h = u.kind === 'guard' ? 66 : 60
+          if (b.rallyTime > 0) v.light(u.x, u.y - 30, 62, '#fbe4799c')
+          v.oval(u.x, u.y, 23, 8, '#86eeffdd', 2)
+          if (u.kind === 'medic' || v.reduced)
+            v.sprite(
+              u.kind === 'guard' ? 80 : u.kind === 'bow' ? 81 : 82,
+              u.x + arc * 12 * Math.cos(u.face),
+              u.y - hop + arc * 8 * Math.sin(u.face),
+              h,
+              face,
+            )
+          else {
+            v.oval(u.x, u.y - 3, 23, 7, '#150f204d')
+            const pose =
+              u.swing > 0
+                ? 3
+                : !u.moving && u.cool >= 0 && u.cool < 0.23
+                  ? 2
+                  : u.moving
+                    ? Math.floor(t * 6 + u.slot) % 2
+                    : 0
+            troopPose(
+              v,
+              u.kind === 'guard' ? 22 : 23,
+              pose,
+              u.x + arc * 10 * Math.cos(u.face),
+              u.y - hop,
+              h,
+              face,
+            )
+          }
+          if (!b.grand || u.hp < u.max) bar(v, u.x, u.y - h - 12 - hop, 42, u.hp / u.max, '#64e9ff')
+        },
+      ])
 }
 export function flights(v: View) {
   const { c, g } = v

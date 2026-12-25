@@ -21,6 +21,7 @@ import type { Building, Cost, Item, Point, Spot, Zone, District } from './world.
 
 import { founding, validRealm, dawn, visible, frontier, frontierGoal, type Realm } from './realm.ts'
 import { creatures, expedition, populateLands, isBoss, isNew, tickLands, threatens } from './encounters.ts'
+import { royalAction } from './sun.ts'
 import { Battle } from './battle.ts'
 import { type War, type Mission, fortification, missionsData, newWar, onField, validWar } from './campaign.ts'
 export type Page =
@@ -31,6 +32,7 @@ export type Page =
   | 'routed'
   | 'story'
   | 'roads'
+  | 'sun'
   | 'kingdom'
   | 'market'
   | 'atlas'
@@ -77,6 +79,8 @@ export type Enemy = Point & {
   enraged: boolean
   turn: number
   active: boolean
+  origin?: Point
+  look?: number
 }
 export type Effect = Point & {
   kind: 'text' | 'ring' | 'arc' | 'burst' | 'dash' | 'step'
@@ -160,6 +164,7 @@ export function readSave(raw: string | null): Save | null {
 
 export class Game {
   battle?: Battle
+  sunCouncil = false
   briefing: Mission = 'vault'
   parryCd = 0
   parryTime = 0
@@ -173,6 +178,7 @@ export class Game {
   shots: Shot[] = []
   path: Point[] = []
   intent = ''
+  caravan?: Point
   pet = pt(0, 0)
   time = 0
   started = false
@@ -183,6 +189,7 @@ export class Game {
   weapon = 0
   combo = 0
   comboTimer = 0
+  stroke?: { start: number; angle: number; weapon: number; finisher: boolean; duration: number }
   attackCd = 0
   pulseCd = 0
   dodgeCd = 0
@@ -201,10 +208,15 @@ export class Game {
   changed: () => void = () => {}
   constructor(save: Save = newGame()) {
     this.s = save
+    this.sunCouncil = save.flags.some((k) => k.startsWith('pact-'))
     if (!save.realm.visited.includes(save.zone)) save.realm.visited.push(save.zone)
     this.placePet()
     this.populate()
+    if (this.escorting) this.caravan = { ...this.pet }
     if (save.hp <= 0) this.open('fallen')
+  }
+  get escorting() {
+    return this.s.zone === 'reach' && this.has('caravan') && !this.has('well')
   }
   placePet() {
     for (const angle of [Math.PI - 0.24, 0.24, Math.PI / 2, -Math.PI / 2]) {
@@ -223,11 +235,18 @@ export class Game {
     return 1 + Math.floor(this.s.xp / 100)
   }
   get maxHp() {
-    return this.s.realm.ranks.castle * 25 + 100 + (this.level - 1) * 8 + (this.has('lodge') ? 20 : 0)
+    return (
+      (this.has('won-eclipse') ? 30 : 0) +
+      this.s.realm.ranks.castle * 25 +
+      100 +
+      (this.level - 1) * 8 +
+      (this.has('lodge') ? 20 : 0)
+    )
   }
   get damage() {
     return (
       (this.has('won-dawn') ? 6 : 0) +
+      (this.has('won-pass') ? 5 : 0) +
       this.s.realm.ranks.barracks * 4 +
       (this.s.realm.order === 'vanguard' ? 7 : 0) +
       19 +
@@ -351,7 +370,7 @@ export class Game {
     if (
       this.battle &&
       page &&
-      ['atlas', 'build', 'kingdom', 'journal', 'recruit', 'fire', 'market', 'roads'].includes(page)
+      ['atlas', 'build', 'kingdom', 'journal', 'recruit', 'fire', 'market', 'roads', 'sun'].includes(page)
     )
       page = 'council'
     this.page = page
@@ -520,6 +539,9 @@ export class Game {
     if (dist(this.p, m) > 98) return
     this.stop()
     switch (m.kind) {
+      case 'pledge':
+        royalAction(this, m)
+        break
       case 'post':
         this.tell('Stand inside the marked circle to claim it')
         return
@@ -682,6 +704,8 @@ export class Game {
   }
   travel(zone: Zone) {
     const s = this.s
+    this.stroke = undefined
+    this.caravan = undefined
     this.battle = undefined
     s.war.active = ''
     s.war.stage = 0
@@ -758,6 +782,7 @@ export class Game {
           ['serpent', 'crab', 'corsair'],
           ['stag', 'lynx', 'golem'],
           ['owl', 'wisp', 'sentinel'],
+          ['vixen', 'wisp', 'lynx'],
         ] as const) {
           if (!this.has(boss)) continue
           rotation.push(boss)
@@ -790,6 +815,13 @@ export class Game {
     const finisher = this.combo === 3 || this.counter > 0
     this.counter = 0
     const dmg = Math.round(this.damage * (axe ? 1.75 : bow ? 0.87 : 1) * (finisher ? 1.65 : 1))
+    this.stroke = {
+      start: this.time,
+      angle: a,
+      weapon: this.weapon,
+      finisher,
+      duration: (bow ? 0.32 : axe ? 0.47 : 0.3) + (finisher ? 0.04 : 0),
+    }
     this.attackCd = (axe ? 0.69 : bow ? 0.52 : 0.34) + (finisher ? 0.1 : 0)
     this.sound('sword')
     if (bow) {
@@ -877,7 +909,8 @@ export class Game {
     f.hp -= n
     f.hurt = 0.14
     f.active = true
-    this.float(f, String(n), stagger ? '#ffda56' : '#fff')
+    if (!this.battle?.grand || isBoss(f) || dist(f, this.p) < 180 || stagger)
+      this.float(f, String(n), stagger ? '#ffda56' : '#fff')
     this.effect('burst', f, '#ffe279', 0.26, 42)
     if (stagger && !isBoss(f) && !fortification(f.kind)) {
       this.move(f, dir(this.p, f), 30)
@@ -1001,6 +1034,11 @@ export class Game {
   update(dt: number, dx = 0, dy = 0, attacking = false, sprint = false) {
     if (this.page) return
     this.time += dt
+    if (
+      this.stroke &&
+      (this.time - this.stroke.start >= this.stroke.duration || this.dash > 0 || this.parryTime > 0)
+    )
+      this.stroke = undefined
     this.noticeTime -= dt
     if (!this.started) return
     this.s.minutes += dt * 2
@@ -1065,6 +1103,11 @@ export class Game {
       if (attacking) this.attack()
       if (!sprint || !this.moving) this.energy = clamp(this.energy + dt * 16, 0, 100)
     }
+    if (this.escorting) {
+      const pack = (this.caravan ??= { ...this.p })
+      if (dist(pack, this.p) > 112) this.move(pack, dir(pack, this.p), dt * 272)
+      if (dist(pack, this.p) > 385) this.caravan = { ...this.p }
+    }
     if (this.has('pip')) {
       if (dist(this.pet, this.p) > 63) this.move(this.pet, dir(this.pet, this.p), dt * 263)
       if (dist(this.pet, this.p) > 225) this.placePet()
@@ -1083,9 +1126,13 @@ export class Game {
         y = f.y
       f.release = Math.max(0, f.release - dt)
       this.updateEnemy(f, dt)
-      f.stride += Math.hypot(f.x - x, f.y - y)
+      const movement = Math.hypot(f.x - x, f.y - y)
+      f.stride += movement
+      if (f.wind > 0) f.look = dir(f, f.target)
+      else if (movement > 0.5 && f.release === 0 && previous <= 0) f.look = Math.atan2(f.y - y, f.x - x)
       if (previous > 0 && f.wind <= 0) {
         f.release = 0.32
+        f.origin = pt(x, y)
         this.effect(
           'burst',
           pt(f.x, f.y - beasts[f.kind].h * 0.45),

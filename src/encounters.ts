@@ -1,10 +1,16 @@
 import { dir, dist, pt, regionPoint, step, type Point, type Spot } from './world.ts'
 import type { Game, Enemy } from './game.ts'
 import { count, starOrder, locked } from './realm.ts'
+import { isCrown } from './world.ts'
+import { royalPatrol } from './sun.ts'
 import type { Zone } from './world.ts'
 import { warBeasts, fortification } from './campaign.ts'
 export const creatures = {
   ...warBeasts,
+  vixen: { name: 'Moon Vixen', hp: 850, speed: 152, hit: 22, range: 322, art: 96, h: 159 },
+  scorpion: { name: 'The Brass Sting', hp: 3900, speed: 142, hit: 27, range: 293, art: 97, h: 155 },
+  raven: { name: 'Kuro of the Lost Night', hp: 4150, speed: 186, hit: 26, range: 356, art: 98, h: 172 },
+  emperor: { name: 'The Undying Emperor', hp: 7400, speed: 145, hit: 30, range: 368, art: 99, h: 194 },
   crab: { name: 'Reef crab', hp: 78, speed: 85, hit: 14, range: 110, art: 30, h: 58 },
   corsair: { name: 'Lost corsair', hp: 110, speed: 115, hit: 19, range: 141, art: 31, h: 82 },
   serpent: { name: 'Tide Queen', hp: 560, speed: 125, hit: 22, range: 283, art: 32, h: 158 },
@@ -16,7 +22,21 @@ export const creatures = {
   owl: { name: 'Astral Warden', hp: 1000, speed: 122, hit: 32, range: 339, art: 38, h: 184 },
 }
 export function isBoss(f: Enemy) {
-  return ['king', 'stag', 'serpent', 'owl', 'bull', 'lion', 'cantor', 'briar', 'wyrm'].includes(f.kind)
+  return [
+    'king',
+    'stag',
+    'serpent',
+    'owl',
+    'bull',
+    'lion',
+    'cantor',
+    'briar',
+    'wyrm',
+    'scorpion',
+    'raven',
+    'vixen',
+    'emperor',
+  ].includes(f.kind)
 }
 type NewKind = keyof typeof creatures
 export function isNew(f: Enemy): f is Enemy & { kind: NewKind } {
@@ -64,6 +84,7 @@ export function summon(g: Game) {
 }
 export function populateLands(g: Game) {
   const z = g.s.zone
+  if (isCrown(z)) return royalPatrol(g, z)
   patrols[z]?.forEach(([kind, x, y], i) => {
     const pos = regionPoint(z, x, y)
     if (!g.s.dead.includes(z + i)) g.spawn(kind, z + i, pos.x, pos.y)
@@ -151,6 +172,54 @@ export function pattern(f: Enemy) {
     for (let i = 0; i < n; i++) angles.push(a + (i * 2 * Math.PI) / n)
   }
   switch (f.kind) {
+    case 'scorpion':
+      color = '#ffb342'
+      if (f.turn % 3 === 0) {
+        charge = true
+        if (phase) ring(10)
+      } else {
+        for (let j = 0; j < (phase ? 5 : 3); j++)
+          circles.push(step(f.target, a + ((j % 2 ? 1 : -1) * Math.PI) / 2, Math.ceil(j / 2) * 152))
+        if (f.turn % 3 === 2) fan(5, 0.35)
+      }
+      break
+    case 'raven':
+      color = '#71ffda'
+      if (f.turn % 2) {
+        charge = true
+        if (phase) fan(7, 0.21)
+      } else {
+        for (let i = -2; i <= 2; i++)
+          circles.push(
+            step(f.target, a + Math.PI * 0.25, 152 * i),
+            ...(i ? [step(f.target, a - Math.PI * 0.25, i * 152)] : []),
+          )
+        if (phase) ring(11)
+      }
+      break
+    case 'vixen':
+      color = '#fb9eff'
+      if (f.turn % 3 === 1) charge = true
+      else if (f.turn % 3 === 2) fan(phase ? 9 : 5, 0.24)
+      else {
+        for (let j = 0; j < 6; j++) circles.push(step(f.target, (j * Math.PI) / 3 + a, 161))
+        if (phase) ring(8)
+      }
+      break
+    case 'emperor':
+      color = '#ff4167'
+      if (f.turn % 3 === 1) {
+        ring(phase ? 22 : 14)
+        for (let j = 0; j < 8; j++) circles.push(step(f, a + (j * Math.PI) / 4, 246))
+      } else if (f.turn % 3 === 2) {
+        charge = true
+        if (phase) fan(9, 0.28)
+      } else {
+        circles.push(f.target)
+        for (let j = 0; j < 6; j++) circles.push(step(f.target, a + (j * Math.PI) / 3, phase ? 205 : 270))
+        fan(phase ? 11 : 7, 0.29)
+      }
+      break
     case 'bolt':
       fan(1, 0)
       break
@@ -270,6 +339,10 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
     g.tell(
       (
         {
+          vixen: 'Moonrise · A volley follows the pounce',
+          scorpion: 'Molten glass · Leave the stinger’s path',
+          raven: 'Black feathers · Dodge across the blade',
+          emperor: 'Eternal noon · Break through the sun ring',
           bull: 'Overheat · Get clear of the fault line',
           cantor: 'Undertow · Watch the gaps in the choir',
           lion: 'Last oath · Oran’s axe sprays fire',
@@ -323,8 +396,11 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
                 : pattern(f).charge
                   ? 47
                   : 92
+    if (g.battle?.grand && !boss && f.kind === 'lancer') f.radius = 54
   } else if (d > data.range * 0.65 && f.hurt <= 0) {
     g.move(f, dir(f, prey), data.speed * dt * (f.enraged ? 1.36 : 1))
   }
-  for (const other of g.foes) if (other !== f && dist(f, other) < 54) g.move(f, dir(other, f), dt * 57)
+  for (const other of g.foes)
+    if (other !== f && (f.x - other.x) ** 2 + (f.y - other.y) ** 2 < 54 ** 2)
+      g.move(f, dir(other, f), dt * 57)
 }

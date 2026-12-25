@@ -1,16 +1,16 @@
-# Emberfall · The False Oath
+# Emberfall · The Borrowed Sun
 
 The king saved the valley from a wildfire by ringing a bell. The price was one voice from every home.
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
 
-**New in version 1.2** — Two orders bearing the same royal seal have sent rival armies to war. Trace the forgeries, lay siege to two castles and defend your own city in **The False Oath**.
+**New in version 1.3** — A king lends his brother an hour of sunlight. Seven centuries later, the dead are marching through it. Cross three new kingdoms, win their support and lead up to 72 troops against 72 imperial soldiers in **The Borrowed Sun**.
 
-![The army of Crownstead at the walls of Redwake](docs/redwake.webp)
+![Rowan and the royal armies battle for the three standards in Glassmere](docs/glassmere.webp)
 
-[Watch the combat preview](docs/false-oath.mp4) · [Start the campaign](#the-false-oath) · [Controls](#controls)
+[Watch the new battles and animations](docs/borrowed-sun.mp4) · [Start the campaign](#the-borrowed-sun) · [Controls](#controls)
 
-Existing saves load automatically in the same browser at the same address. The Hollow Bell and The Star Roads remain playable.
+Existing saves load automatically in the same browser at the same address. The Hollow Bell, The Star Roads and The False Oath remain playable.
 
 ## Play locally
 
@@ -32,7 +32,33 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
 
+## The Borrowed Sun
+
+Build the hearth lodge, then use **G** to travel west to Crownstead. Speak to Ysra by the fountain and choose **Raise the banner** in the war council (**C**). From Crownstead, the three roads below the atlas lead to new kingdoms. You can start these quests in any order. Choose **Borrowed Sun** in the journal (**J**) to follow your progress.
+
+| Kingdom | How to earn its support | Reinforcements |
+| --- | --- | --- |
+| Saffron Reach | Help Navid free the caravan. Escort the water to the last well and clear its guards. | Four pikemen and two longbows |
+| Raincourt | Hear Empress Sui’s story. Relight the lanterns in the order she remembers. A mistake puts out the flames. | Two pikemen and four longbows |
+| Glassmere | Turn the winter and spring mirrors, wind Oren’s sundial and face the Moon Vixen. | Four pikemen and two chaplains |
+
+Return to each ruler to seal the pact. In Crownstead, open **War council → The Borrowed Sun**. Each pact adds six soldiers to all three battles. Your personal company of 4–12 fights alongside 42 royal troops and those reinforcements. All soldiers move, take damage and fight individually.
+
+- **Salt and bronze** — Break the line of 63 imperial troops and hold two circles. When the Brass Sting surfaces, move out of the rows of molten glass. Victory brings 10 gold each dawn.
+- **The lantern guard** — Take all three signal fires under bombardment and defeat 63 soldiers. Kuro’s sword cuts in a cross. Move between the arms before the warning fills. Victory adds 5 power.
+- **The thirteenth hour** — Win both earlier battles and secure Glassmere’s pact. Capture all three standards, rout 72 troops and fight the Undying Emperor and his returning guard. Victory adds 30 maximum health.
+
+The royal armies begin in **Charge**. Use **T** to switch orders, **V** to rally and **Z** to parry. The gold chevron marks Rowan. Tap the quest tracker to run to the next circle or pursue the current target. Rest at a travelers’ hearth to replenish supplies between expeditions. Reloading a battle starts its current phase again.
+
+Rowan has individual sword, axe, bow and northbound running animations. Enemy charges, attacks and recoveries use the game clock. Select **Settings & controls → Motion** to reduce movement effects.
+
 ## The False Oath
+
+Two orders bearing the same royal seal have sent rival armies to war. Trace the forgeries, lay siege to two castles and defend Crownstead.
+
+![The army of Crownstead at the walls of Redwake](docs/redwake.webp)
+
+[Watch the siege preview](docs/false-oath.mp4)
 
 Build the hearth lodge and open the atlas with **G**. Travel to Crownstead and meet Ysra at the fountain. Press **C** or select **War council** and choose **Raise the banner**. You can begin before finishing either earlier campaign.
 
@@ -64,7 +90,7 @@ Reloading mid-battle restarts the current phase. Open the field orders with **C*
 
 ## The Star Roads
 
-![World atlas with the seven regions of Emberfall](docs/atlas.webp)
+![The ten regions of Emberfall on the world atlas](docs/royal-roads.webp)
 
 Take the western road from Briar Glen or choose a destination in the atlas. The watchtower lets you jump directly between previously visited regions. Open the journal and select **The Star Roads** to check progress. A gold diamond at the edge of the radar points toward distant objectives.
 
@@ -125,7 +151,9 @@ The gear menu includes reduced motion, sound and a controls guide.
 
 The False Oath uses `src/campaign.ts` for progression and treaties, `src/battle.ts` for army behavior and field objectives, `src/council.ts` for screens, and `src/motion.ts` and `src/warView.ts` for combat animation.
 
-Run `npm test` for the simulation suite, including the three campaigns, nine bosses, both charters, the army and treaties, district production, combat timing and save migration. With the dev server running on port 3000, run the browser checks in a second terminal.
+The Borrowed Sun adds `src/sun.ts` for the three royal quests and `src/host.ts` for battle formations, reinforcements and bombardment.
+
+Run `npm test` for the simulation suite, including the four campaigns, thirteen bosses, both charters, the army and treaties, district production, combat timing and save migration. With the dev server running on port 3000, run the browser checks in a second terminal.
 
 ```sh
 npx playwright install chromium

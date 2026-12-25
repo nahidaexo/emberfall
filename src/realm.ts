@@ -1,4 +1,6 @@
 import { areas, district, items, relations, spots, type Zone, type Cost, type District } from './world.ts'
+import { isCrown, crowns } from './world.ts'
+import { royalGoal, swear } from './sun.ts'
 import { tributes } from './campaign.ts'
 import type { Game, Save } from './game.ts'
 
@@ -29,7 +31,7 @@ export function validRealm(r: Realm) {
     r.lastDawn >= 1
   )
 }
-export const provinces = ['town', 'coast', 'frost', 'sky'] as const
+export const provinces = ['town', 'coast', 'frost', 'sky', ...crowns] as const
 export function frontier(zone: Zone) {
   return provinces.some((z) => z === zone)
 }
@@ -62,7 +64,7 @@ export function yields(s: Save) {
     wood: r.mill * 4,
     stone: r.quarry * 3,
     herbs: r.farm * 2,
-    gold: r.market * 6 + tributes(s) * 12,
+    gold: r.market * 6 + tributes(s) * 12 + (s.flags.includes('won-dunes') ? 10 : 0),
     potions: s.realm.order === 'shelter' ? 1 : 0,
   }
 }
@@ -130,6 +132,10 @@ export function travelRule(g: Game, z: Zone) {
   return 'Travel by a connecting road, or build a watchtower to revisit discovered lands.'
 }
 export const descriptions = {
+  reach: 'Navid’s water caravan is overdue. Ride to the last well and learn why the dead are marching.',
+  grove:
+    'The lanterns of Raincourt have gone out. A raven has stolen the night of the empress’s daughter’s birth.',
+  mere: 'Follow two beams of stolen sunlight to the royal sundial. King Oren is waiting by the southern road.',
   coast:
     'The tide has taken the king’s fleet. Captain Mara waits on the path inland. Find out why the lighthouse has fallen quiet.',
   town: 'A caravan of refugees has reached the old walls. Ysra, the royal steward, is at the fountain with a sealed letter.',
@@ -140,6 +146,9 @@ export const descriptions = {
   citadel: 'The road ends at a throne of glass. The Bell Keeper is waiting.',
 }
 export const chart: Record<Zone, number[]> = {
+  reach: [17, 84],
+  grove: [50, 84],
+  mere: [83, 84],
   camp: [50, 53],
   town: [21, 55],
   frost: [20, 28],
@@ -154,6 +163,7 @@ export function count(g: Game, key: string) {
 }
 export function frontierGoal(g: Game): string[] {
   const { s } = g
+  if (isCrown(s.zone)) return royalGoal(g, s.zone)
   if (s.zone === 'town') {
     if (!g.has('charter')) return ['The Empty Ward', 'Meet Steward Ysra', 'ysra']
     if (g.has('owl') && !s.realm.order && !s.realm.ranks.castle)
@@ -194,6 +204,7 @@ export function frontierGoal(g: Game): string[] {
   return ['The Star Roads', 'Return to Crownstead', 'to-town']
 }
 export function visible(g: Game, id: string, kind: string) {
+  if (kind === 'pledge' && id === 'caravan') return !g.has(id)
   if (kind === 'letter' || kind === 'relic') return !g.has(id)
   if (kind === 'signal') return !g.has(id)
   return true
@@ -220,6 +231,7 @@ export function regionalAction(g: Game, id: string) {
     return
   }
   if (g.page !== 'story') return
+  if (isCrown(s.zone)) return swear(g, s.zone, id)
   if (id === 'charter' && g.speaker === 'ysra' && !g.has(id)) {
     s.bag.wood += 8
     s.bag.stone += 6

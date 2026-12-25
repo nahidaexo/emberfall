@@ -30,6 +30,10 @@ const rows = [
   [307, 607, 0, 262, 595, 873, 1254],
   [609, 925, 0, 287, 630, 882, 1254],
   [955, 1229, 0, 306, 626, 921, 1254],
+  [10, 283, 0, 310, 618, 924, 1254],
+  [320, 594, 0, 314, 637, 921, 1254],
+  [620, 901, 0, 315, 620, 932, 1254],
+  [928, 1212, 0, 312, 628, 919, 1254],
 ]
 const poses: Partial<Record<Enemy['kind'], number>> = {
   wolf: 0,
@@ -54,6 +58,10 @@ const poses: Partial<Record<Enemy['kind'], number>> = {
   wyrm: 19,
   briar: 20,
   sentinel: 21,
+  scorpion: 24,
+  raven: 25,
+  vixen: 26,
+  emperor: 27,
 }
 export const animationSheets = {
   'glen-fight': new Image(),
@@ -62,6 +70,7 @@ export const animationSheets = {
   'siege-fight': new Image(),
   'crown-fight': new Image(),
   'crest-fight': new Image(),
+  'sun-fight': new Image(),
 }
 const films = Object.values(animationSheets)
 export const legion = [
@@ -106,8 +115,7 @@ export function actorPose(v: View, f: Enemy, art: number, h: number, lift: numbe
   const { g, c } = v
   const row = poses[f.kind],
     boss = isBoss(f)
-  const facing = f.wind > 0 || f.release > 0 ? f.target : (g.battle?.target(f) ?? g.p)
-  const angle = dir(f, facing)
+  const angle = f.wind > 0 ? dir(f, f.target) : (f.look ?? dir(f, g.p))
   const left = Math.cos(angle) < 0
   const flip = left !== isNew(f)
   const floating = ['owl', 'bat', 'wisp', 'cantor', 'wyrm'].includes(f.kind)
@@ -115,12 +123,16 @@ export function actorPose(v: View, f: Enemy, art: number, h: number, lift: numbe
   const wind = f.wind > 0 ? 1 - f.wind / f.windMax : 0
   const hit = v.reduced ? 0 : Math.max(0, f.hurt / 0.14)
   const swing = v.reduced ? 0 : Math.sin((Math.PI * f.release) / 0.32)
-  const retract = v.reduced ? 0 : wind * wind * (boss ? 25 : 12) + hit * 10
+  // Ease back through the windup, then close the gap in the first 110 ms
+  // of release. Keep the original bearing even when a charge ends on target.
+  const pullback = v.reduced ? 0 : Math.max(0, (f.release - 0.21) / 0.11) ** 3
+  const retract = v.reduced ? 0 : (wind * wind + pullback) * (boss ? 25 : 12) + hit * 10
   const follow = step(f, angle, swing * (boss ? 31 : 16) - retract)
-  const x = follow.x,
-    y = follow.y - lift
+  const x = follow.x + ((f.origin?.x ?? f.x) - f.x) * pullback,
+    y = follow.y - lift + ((f.origin?.y ?? f.y) - f.y) * pullback
   const shade = isNew(f) ? pattern(f).color : f.kind === 'king' ? '#ff7926' : '#c490ff'
-  if (!v.reduced && f.wind > 0) {
+  const crowd = g.battle?.grand && !boss
+  if (!v.reduced && f.wind > 0 && (!crowd || wind > 0.72)) {
     const d = h * (0.68 - wind * 0.39)
     v.light(x, y - h * 0.53, h * 0.78, shade + '73')
     for (let j = 0; j < (boss ? 12 : 5); j++) {
@@ -135,12 +147,12 @@ export function actorPose(v: View, f: Enemy, art: number, h: number, lift: numbe
     }
   }
   c.save()
-  if (hit > 0.1) c.filter = 'brightness(175%)'
-  if (row === undefined || v.reduced) {
+  if (hit > 0.1 && !crowd) c.filter = 'brightness(155%)'
+  if (row === undefined || (v.reduced && row < 24)) {
     v.sprite(art, x, y, h, flip, false)
   } else {
     const gait = Math.floor((floating ? t * 6 : f.stride / 18) + f.anchor.x) % 2
-    const pose = f.release > 0 ? 3 : f.wind > 0 ? 2 : floating || f.stride > 0 ? gait : 0
+    const pose = v.reduced ? 0 : f.release > 0.055 ? 3 : f.wind > 0 ? 2 : floating || f.stride > 0 ? gait : 0
     const rect = rows[row]
     const sx = rect[2 + pose],
       sy = rect[0],
@@ -148,11 +160,16 @@ export function actorPose(v: View, f: Enemy, art: number, h: number, lift: numbe
       sh = rect[1] - sy
     const height = h * (row === 2 ? 1.27 : row === 0 ? 1.13 : 1.04)
     const width = (height * sw) / sh
-    c.translate(Math.round(x), Math.round(y))
+    c.translate(x, y)
+    if (!v.reduced) {
+      const breath = Math.sin(t * 3.2 + f.anchor.x)
+      c.rotate((left ? -1 : 1) * (swing * 0.105 - wind * 0.075 - hit * 0.082))
+      c.scale(1, 1 + breath * 0.012 - 0.047 * wind + 0.026 * swing)
+    }
     if (flip) c.scale(-1, 1)
     const draw = () =>
       c.drawImage(films[Math.floor(row / 4)], sx, sy, sw, sh, -width / 2, -height, width, height)
-    if (swing > 0.26) {
+    if (swing > 0.26 && !crowd) {
       c.save()
       c.globalAlpha = 0.23 * swing
       c.translate((row < 4 ? -1 : 1) * h * 0.21, 0)
@@ -162,8 +179,101 @@ export function actorPose(v: View, f: Enemy, art: number, h: number, lift: numbe
     draw()
   }
   c.restore()
+  if (!v.reduced && boss && swing > 0.04) {
+    c.save()
+    c.translate(x, y - h * 0.4)
+    c.scale(1, 0.68)
+    c.rotate(angle + (0.16 - f.release) * 6)
+    const r = h * 0.72
+    c.beginPath()
+    c.arc(0, 0, r, -1.21, 1.05)
+    c.lineWidth = 10 * swing
+    c.globalAlpha = swing * 0.7
+    c.strokeStyle = shade
+    c.stroke()
+    c.lineWidth = 3 * swing
+    c.strokeStyle = '#fff8d8'
+    c.stroke()
+    c.restore()
+  }
   if (!v.reduced && f.release > 0.18) {
     const p = step(f, angle, h * 0.43)
     v.glint(p.x, p.y - h * 0.48, (18 * (f.release - 0.18)) / 0.14, '#fff4b1')
   }
 }
+
+// Rows use separate pivots so the body stays planted as a weapon changes the
+// bounding box. The pivot is the midpoint between the boots in sheet pixels.
+const actionRows = [
+  [0, 284, 0, 305, 611, 949, 1254, 178, 474, 769, 1071],
+  [309, 597, 0, 307, 606, 939, 1254, 177, 466, 764, 1063],
+  [650, 911, 0, 298, 615, 922, 1254, 151, 462, 766, 1062],
+  [950, 1223, 0, 303, 611, 935, 1254, 160, 471, 776, 1092],
+]
+export function heroAction(v: View, sheet: HTMLImageElement, north: boolean) {
+  const { g, c } = v,
+    stroke = g.stroke
+  if (v.reduced || g.dash > 0 || (!stroke && !(north && g.moving))) return false
+  const action = stroke?.weapon ?? 3,
+    row = actionRows[action]
+  const t = stroke ? (g.time - stroke.start) / stroke.duration : 0
+  const bow = action === 2
+  const frame = stroke
+    ? t < 0.12
+      ? 0
+      : t < 0.25
+        ? 1
+        : t < (bow ? 0.36 : 0.63)
+          ? 2
+          : 3
+    : Math.floor(g.stride / 17) % 4
+  const left = !!stroke && Math.cos(stroke.angle) < 0
+  const phase = Math.min(1, t / 0.45)
+  const lunge = stroke
+    ? Math.sin((phase * Math.PI) / 2) * (1 - t) ** 1.4 * (bow ? -10 : stroke.finisher ? 34 : 22) -
+      Math.sin(t * 8) * 3
+    : 0
+  const base = step(g.p, stroke?.angle ?? g.face, lunge)
+  const k = action === 3 ? 0.324 : bow ? 0.355 : 0.365
+  const sx = row[2 + frame],
+    w = row[3 + frame] - sx,
+    h = row[1] - row[0]
+  const bounce = stroke
+    ? Math.sin(t * Math.PI) * (stroke.finisher ? 10 : 4)
+    : Math.abs(Math.sin((Math.PI * g.stride) / 34)) * 4
+  c.save()
+  c.translate(base.x, base.y - bounce)
+  if (left) c.scale(-1, 1)
+  if (stroke)
+    c.rotate(Math.sin(stroke.angle) * (bow ? 0.44 : 0.2) + 0.15 * Math.sin((t - 0.24) * Math.PI * 2))
+  const draw = () => c.drawImage(sheet, sx, row[0], w, h, (sx - row[7 + frame]) * k, -h * k, w * k, h * k)
+  if (stroke?.finisher) {
+    c.save()
+    c.globalAlpha = 0.25 * (1 - t)
+    c.translate(-12, 3)
+    draw()
+    c.restore()
+    v.light(0, -38, 81, '#ffcc6560')
+  }
+  draw()
+  c.restore()
+  return true
+}
+export const envoys = [
+  [7, 0, 272, 322],
+  [345, 0, 256, 319],
+  [656, 0, 254, 321],
+  [950, 22, 298, 291],
+  [1, 328, 311, 295],
+  [377, 322, 228, 303],
+  [664, 327, 236, 290],
+  [963, 318, 270, 298],
+  [0, 627, 312, 308],
+  [320, 625, 300, 310],
+  [628, 621, 304, 314],
+  [934, 617, 320, 318],
+  [0, 938, 313, 301],
+  [319, 945, 304, 295],
+  [629, 938, 304, 302],
+  [937, 943, 317, 286],
+]

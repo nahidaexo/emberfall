@@ -1632,3 +1632,140 @@ dialog.wide header {
 .troop .draft {
   flex: 0 0 auto;
 }
+
+/* The Borrowed Sun */
+.royalroads,
+.sunfronts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 9px auto 0;
+}
+.worldchart {
+  max-width: min(100%, 68vh);
+}
+.royalroads {
+  max-width: min(100%, 68vh);
+}
+.road {
+  position: relative;
+  transform: none;
+  isolation: isolate;
+  min-height: 59px;
+  padding: 0;
+  overflow: hidden;
+  justify-content: center;
+  align-items: flex-end;
+  text-shadow: 0 2px 2px #120d18;
+}
+.road img,
+.road::after {
+  z-index: -2;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+.road::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(0deg, #100b17 0%, #170f22bd 33%, transparent 90%);
+}
+.road span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.road.here:before {
+  display: none;
+}
+.road:hover {
+  color: white;
+}
+.sunhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.sunhead b {
+  font: 700 21px var(--pixel);
+  color: #ffdf9a;
+}
+.sunhead span {
+  font-size: 13px;
+  color: #dfccab;
+}
+.sunfronts .action {
+  width: calc(100% - 18px);
+  margin: 0 9px 10px;
+}
+.sunfronts .operation {
+  min-height: 70px;
+}
+.sunfronts .scout {
+  object-position: 50% 5%;
+}
+@media (max-width: 640px) {
+  .royalroads {
+    gap: 5px;
+    max-width: 100%;
+  }
+  .road {
+    min-height: 52px;
+  }
+  .road span {
+    gap: 3px;
+  }
+  .sunfronts {
+    grid-template-columns: 1fr;
+  }
+  .sunfronts .front {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .sunfronts .scout {
+    grid-column: 1/-1;
+    height: 51px;
+  }
+  .sunfronts .action {
+    width: auto;
+    margin: 6px;
+    font-size: 13px;
+  }
+  .sunfronts .operation {
+    min-height: 56px;
+  }
+}
+
+.campaigns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.campaigns .action:not(:disabled) {
+  background: #362b28;
+  border-color: #926746;
+  color: #f5dbad;
+}
+.campaigns .action:disabled {
+  background: linear-gradient(#ffe097, #df9c50);
+  color: #311d14;
+  border-color: #f4c576;
+  opacity: 1;
+  filter: none;
+  cursor: default;
+}
+@media (max-width: 530px) {
+  .campaigns .action {
+    font-size: 14px;
+    padding: 9px 3px;
+  }
+}

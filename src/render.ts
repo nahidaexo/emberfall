@@ -5,7 +5,9 @@ import { Game, beasts, type Enemy } from './game.ts'
 import { scale, type District } from './world.ts'
 import { isBoss, isNew, pattern } from './encounters.ts'
 import { scenery, weather } from './atmosphere.ts'
-import { actorPose, animationSheets, legion } from './motion.ts'
+import { pitched, theater } from './campaign.ts'
+import { highField } from './host.ts'
+import { actorPose, animationSheets, legion, envoys, heroAction } from './motion.ts'
 import { field, flights } from './warView.ts'
 const stride = [
   [49, 18, 340, 399],
@@ -81,6 +83,11 @@ const props = [
 const sheets = {
   ...animationSheets,
   redwall: new Image(),
+  reach: new Image(),
+  grove: new Image(),
+  mere: new Image(),
+  rowan: new Image(),
+  envoys: new Image(),
   ivywall: new Image(),
   vault: new Image(),
   abbey: new Image(),
@@ -130,10 +137,11 @@ export class View {
     return pt(x / this.zoom + this.left, y / this.zoom + this.top)
   }
   get size() {
-    return this.g.battle ? 1 : scale[this.g.s.zone]
+    return this.g.battle?.grand ? highField : this.g.battle ? 1 : scale[this.g.s.zone]
   }
   get ground() {
     const active = this.g.s.war.active
+    if (pitched(active)) return sheets[theater[active]]
     return active && active !== 'dawn' ? sheets[active] : sheets[this.g.s.zone]
   }
   camera() {
@@ -146,6 +154,7 @@ export class View {
       this.canvas.height = h * ratio
     }
     this.zoom = Math.max(w / 1490, h / 1010, Math.min(w / 1310, h / 778), 0.67)
+    if (this.g.battle?.grand) this.zoom = Math.max(w / 2510, h / 1680, Math.min(w / 2180, h / 1320), 0.51)
     this.vw = w / this.zoom
     this.vh = h / this.zoom
     const shake = this.reduced || this.g.shake <= 0 ? 0 : 4
@@ -200,25 +209,27 @@ export class View {
   }
   sprite(n: number, x: number, y: number, h: number, flip = false, shadow = true) {
     const [source, frames, idx] =
-      n >= 80
-        ? ([sheets.legion, legion, n - 80] as const)
-        : n >= 70
-          ? ([sheets.stride, stride, n - 70] as const)
-          : n >= 50
-            ? ([sheets.people, people, n - 50] as const)
-            : n >= 40
-              ? ([sheets.kingdom, kingdom, n - 40] as const)
-              : n >= 30
-                ? ([sheets.monsters, monsters, n - 30] as const)
-                : n >= 10
-                  ? ([sheets.actors, actors, n - 10] as const)
-                  : ([sheets.props, props, n] as const)
+      n >= 100
+        ? ([sheets.envoys, envoys, n - 100] as const)
+        : n >= 80
+          ? ([sheets.legion, legion, n - 80] as const)
+          : n >= 70
+            ? ([sheets.stride, stride, n - 70] as const)
+            : n >= 50
+              ? ([sheets.people, people, n - 50] as const)
+              : n >= 40
+                ? ([sheets.kingdom, kingdom, n - 40] as const)
+                : n >= 30
+                  ? ([sheets.monsters, monsters, n - 30] as const)
+                  : n >= 10
+                    ? ([sheets.actors, actors, n - 10] as const)
+                    : ([sheets.props, props, n] as const)
     const [sx, sy, sw, sh] = frames[idx]
     const c = this.c,
       w = (h * sw) / sh
     if (shadow) this.oval(x, y - 3, w * 0.47, Math.min(14, w * 0.14), '#110f2290')
     c.save()
-    c.translate(Math.round(x), Math.round(y))
+    c.translate(x, y)
     if (flip) c.scale(-1, 1)
     c.drawImage(source, sx, sy, sw, sh, -w / 2, -h, w, h)
     c.restore()
@@ -259,12 +270,30 @@ export class View {
       c = this.c
     const left = Math.cos(face) < 0,
       north = Math.sin(face) < -0.75,
-      pace = Math.sin(t * 16)
+      pace = Math.sin((this.g.stride * Math.PI) / 34)
     const cycle = Math.floor(this.g.stride / 17) % 4
     const frame = dash > 0 ? 70 : moving ? (north ? 13 : (Math.sin(face) > 0.77 ? 74 : 70) + cycle) : 10
     const hop = this.reduced ? 0 : moving ? Math.abs(pace) * 5 : Math.sin(t * 3) * 1.3
     const x = p.x,
       y = p.y
+    if (this.g.battle?.grand) {
+      this.light(x, y - 29, 88, '#ffdf836f')
+      this.oval(x, y - 3, 46, 19, '#38202c', 7)
+      this.oval(x, y - 3, 46, 19, '#fff6a0', 4)
+      c.save()
+      c.translate(x, y - 113 + (this.reduced ? 0 : 4 * Math.sin(t * 5)))
+      c.beginPath()
+      c.moveTo(-14, -10)
+      c.lineTo(0, 4)
+      c.lineTo(14, -10)
+      c.lineWidth = 10
+      c.strokeStyle = '#422225'
+      c.stroke()
+      c.lineWidth = 6
+      c.strokeStyle = '#ffee81'
+      c.stroke()
+      c.restore()
+    }
     if (this.g.parryTime > 0) {
       this.oval(x, y - 37, 53, 55, '#63eefe55')
       this.oval(x, y - 37, 53, 55, '#b7fbff', 4)
@@ -276,15 +305,16 @@ export class View {
     }
     this.oval(x, y - 3, 32, 11, '#21132270')
     this.oval(x, y - 3, 34, 11, '#ffe59cb0', 2)
+    if (heroAction(this, sheets.rowan, north)) return
     c.save()
     if ((invul > 0 && this.g.flash > 0 && Math.sin(t * 40) > 0.4) || dash > 0) c.globalAlpha = 0.57
     const offset = (left ? -1 : 1) * (frame === 10 || frame >= 74 ? 6 : frame >= 70 ? 10 : 0)
     this.sprite(frame, x - offset, y - hop, 81, left, false)
-    if (!moving || this.g.attackCd > 0.15) {
+    if (!moving && dash <= 0) {
       c.save()
       c.translate(x + (left ? -19 : 19), y - 25 - hop)
       c.scale(left ? -1 : 1, 1)
-      const swing = this.g.effects.find((e) => e.kind === 'arc')
+      const swing = this.g.effects.find((e) => e.kind === 'arc' && e.color === '#fff0a1')
       const start = left ? Math.PI - face : face
       c.rotate(
         swing
@@ -302,6 +332,8 @@ export class View {
     const c = this.c
     if (f.wind <= 0) return
     const progress = 1 - f.wind / f.windMax
+    if (this.g.battle?.grand && !isBoss(f) && dist(f.target, this.g.p) > 192 && dist(f, this.g.p) > 285)
+      return
     if (isNew(f)) {
       const { charge, angles, circles, color } = pattern(f)
       c.save()
@@ -364,12 +396,14 @@ export class View {
     const { time: t } = this.g,
       info = beasts[f.kind],
       c = this.c
+    const mass = this.g.battle?.grand && !isBoss(f)
+    const height = info.h * (mass ? 0.87 : 1)
     const hop = this.reduced
       ? 0
       : ['bat', 'wisp', 'owl', 'cantor', 'wyrm'].includes(f.kind)
         ? 20 + Math.sin(t * 6) * 8
         : f.active
-          ? Math.abs(Math.sin(t * 9)) * 4
+          ? Math.abs(Math.sin((f.stride * Math.PI) / 18)) * 4
           : 0
     if (isNew(f) && isBoss(f)) {
       const color = pattern(f).color
@@ -390,7 +424,8 @@ export class View {
       this.sprite(info.art, f.x, f.y, info.h, false, false)
       if (f.kind === 'gatehouse' && !this.g.battle?.captured) this.light(f.x, f.y - 85, 125, '#61bfffb0')
       if (f.hp < f.max * 0.6) this.light(f.x, f.y - 20, 80, '#ff6b27ab')
-    } else actorPose(this, f, info.art, info.h, hop)
+    } else actorPose(this, f, info.art, height, hop)
+    if (mass && f.hp === f.max) return
     if (isBoss(f)) {
       if (this.g.shielded) {
         this.oval(f.x, f.y - 65, 84, 84, '#af86ff3b')
@@ -398,8 +433,8 @@ export class View {
       }
       return
     }
-    const w = f.kind === 'gatehouse' ? 152 : 58,
-      y = f.y - info.h - 14 - hop
+    const w = f.kind === 'gatehouse' ? 152 : mass ? 40 : 58,
+      y = f.y - height - 14 - hop
     c.fillStyle = '#281521'
     c.fillRect(f.x - w / 2 - 2, y - 2, w + 4, 10)
     c.fillStyle = '#ef5443'
@@ -453,11 +488,12 @@ export class View {
   fx() {
     const { g, c } = this
     for (const s of g.shots) {
+      if (!this.inFrame(s)) continue
       c.save()
       c.translate(s.x, s.y - 25)
       c.rotate(s.angle)
       if (s.hostile) {
-        if (!this.reduced) {
+        if (!this.reduced && (!g.battle?.grand || s.color !== '#ff8050')) {
           for (let j = 1; j <= 5; j++) {
             c.globalAlpha = 0.63 - j * 0.1
             this.oval(-j * 10, Math.sin(g.time * 22 - j) * 3, 10 - j, 7 - j, s.color || '#ff9946')
@@ -469,6 +505,13 @@ export class View {
         this.oval(0, 0, 12, 10, s.color || '#fc5427')
         this.oval(0, 0, 8, 6, '#ffe1a4')
       } else {
+        if (!this.reduced) {
+          const fade = c.createLinearGradient(-78, 0, 0, 0)
+          fade.addColorStop(0, '#fff7d300')
+          fade.addColorStop(1, s.color ?? '#fdec86')
+          c.fillStyle = fade
+          c.fillRect(-78, -2, 78, 4)
+        }
         c.fillStyle = '#713c17'
         c.fillRect(-21, -3, 40, 6)
         c.fillStyle = '#fff9c1'
@@ -479,6 +522,7 @@ export class View {
       c.restore()
     }
     for (const e of g.effects) {
+      if (!this.inFrame(e, e.r + 155)) continue
       const k = e.t / e.life,
         r = e.r,
         x = e.x,
@@ -487,7 +531,7 @@ export class View {
       c.globalAlpha = Math.min(1, (1 - k) * 1.8)
       if (e.kind === 'text') this.text(x, y - 64 - k * 42, e.label, e.color, 23)
       if (e.kind === 'burst' && !this.reduced)
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < (g.battle?.grand && r < 80 ? 6 : 20); i++) {
           const a = i * 2.33,
             d = Math.sqrt(k) * r * (1 - 0.15 * (i % 4))
           c.fillStyle = e.color
@@ -500,6 +544,19 @@ export class View {
       if (e.kind === 'arc') {
         c.translate(x, y - 7)
         c.rotate(e.angle + 2 * (k - 0.5))
+        if (!this.reduced && r >= 100) {
+          this.oval(r * 0.77, 0, 38, 19, e.color + '44')
+          for (let j = 0; j < 9; j++) {
+            const a = -1.7 + j * 0.34
+            const d = r * (0.85 + 0.21 * k + 0.08 * Math.sin(j * 5))
+            this.glint(Math.cos(a) * d, Math.sin(a) * d * 0.82, 5 * (1 - k), e.color)
+          }
+          c.beginPath()
+          c.arc(0, 0, r + 6, -1.57, 0.92)
+          c.strokeStyle = e.color + 'aa'
+          c.lineWidth = 3
+          c.stroke()
+        }
         c.scale(1, 0.83)
         c.fillStyle = e.color
         c.beginPath()
@@ -509,6 +566,14 @@ export class View {
       }
       c.restore()
     }
+  }
+  inFrame(p: Point, m = 250) {
+    return (
+      p.x > this.left - m &&
+      p.y > this.top - m &&
+      p.x < this.left + this.vw + m &&
+      p.y < this.top + this.vh + m
+    )
   }
   draw() {
     this.camera()
@@ -529,8 +594,8 @@ export class View {
       this.oval(x, y, 18, 9, '#fff3bd', 2)
       this.oval(x, y, 4, 3, '#fff3bd')
     }
-    for (const f of g.foes) this.danger(f)
-    const draws: [number, () => void][] = [[g.p.y, () => this.player()]]
+    for (const f of g.foes) if (this.inFrame(f, 600)) this.danger(f)
+    const draws: [number, () => void][] = [[g.p.y + (g.battle?.grand ? 36 : 0), () => this.player()]]
     if (g.battle) field(this, draws)
     else scenery(this, draws)
     if (!this.reduced)
@@ -552,59 +617,65 @@ export class View {
         g.pet.y,
         () => this.sprite(16, g.pet.x, g.pet.y + Math.sin(t * 5) * 2, 43, g.pet.x > g.p.x),
       ])
-    for (const f of g.foes) draws.push([f.y, () => this.monster(f)])
+    for (const f of g.foes) if (this.inFrame(f)) draws.push([f.y, () => this.monster(f)])
     for (const m of markers)
-      draws.push([
-        m.y,
-        () => {
-          const { x, y, height: h, sprite: n } = m
-          const over =
-            this.cursor &&
-            Math.abs(this.cursor.x - x) < Math.max(40, h * 0.46) &&
-            this.cursor.y > y - h - 15 &&
-            this.cursor.y < y + 17
-          if (n >= 0) {
-            if (
-              (buildings.some((b) => b === m.kind) || m.kind === 'site') &&
-              g.p.y < y &&
-              dist(g.p, m) < h + 20
-            )
-              c.globalAlpha = 0.66
-            if (over) c.filter = 'brightness(115%)'
-            const bob =
-              (n >= 10 && n < 22) || n >= 50 ? (m.kind === 'relic' ? 5 : 1.55) * Math.sin(t * 2.5 + x) : 0
-            if (m.kind === 'relic' || m.kind === 'letter' || n === 48)
-              this.light(x, y - h * 0.45, h, n === 48 ? '#e751f2a6' : '#ffff9894')
-            this.sprite(
-              n,
-              x,
-              y + bob,
-              h + (m.kind === 'site' && g.s.realm.ranks[m.id as District] === 2 ? 24 : 0),
-              n === 16,
-            )
-            c.globalAlpha = 1
-            c.filter = 'none'
-            if (night > 0 && m.kind === 'site') {
-              c.save()
-              c.globalAlpha = night
-              c.globalCompositeOperation = 'screen'
-              this.light(x, y - h * 0.27, 82 + Math.sin(6 * t + x) * 5, '#ffa53dba')
-              this.oval(x, y + 4, 64, 16, '#ffd44e4d')
-              c.restore()
+      if (this.inFrame(m))
+        draws.push([
+          m.y,
+          () => {
+            const { x, y, height: h, sprite: n } = m
+            const over =
+              this.cursor &&
+              Math.abs(this.cursor.x - x) < Math.max(40, h * 0.46) &&
+              this.cursor.y > y - h - 15 &&
+              this.cursor.y < y + 17
+            if (n >= 0) {
+              if (
+                (buildings.some((b) => b === m.kind) || m.kind === 'site') &&
+                g.p.y < y &&
+                dist(g.p, m) < h + 20
+              )
+                c.globalAlpha = 0.66
+              if (
+                (m.kind === 'pledge' || m.kind === 'post') &&
+                (dist(g.p, m) < h || g.foes.some((f) => f.y <= y && dist(m, f) < h * 0.8))
+              )
+                c.globalAlpha = 0.36
+              if (over) c.filter = 'brightness(115%)'
+              const bob =
+                (n >= 10 && n < 22) || n >= 50 ? (m.kind === 'relic' ? 5 : 1.55) * Math.sin(t * 2.5 + x) : 0
+              if (m.kind === 'relic' || m.kind === 'letter' || n === 48)
+                this.light(x, y - h * 0.45, h, n === 48 ? '#e751f2a6' : '#ffff9894')
+              this.sprite(
+                n,
+                x,
+                y + bob,
+                h + (m.kind === 'site' && g.s.realm.ranks[m.id as District] === 2 ? 24 : 0),
+                n === 16,
+              )
+              c.globalAlpha = 1
+              c.filter = 'none'
+              if (night > 0 && m.kind === 'site') {
+                c.save()
+                c.globalAlpha = night
+                c.globalCompositeOperation = 'screen'
+                this.light(x, y - h * 0.27, 82 + Math.sin(6 * t + x) * 5, '#ffa53dba')
+                this.oval(x, y + 4, 64, 16, '#ffd44e4d')
+                c.restore()
+              }
             }
-          }
-          if (m.kind === 'ward' && g.has(m.id)) this.light(x, y - h / 2, 100, '#42f9ffba')
-          if (n >= 3 && n <= 7) {
-            const a = Math.sin(t * 3 + x)
-            if (a > -0.3) this.glint(x + 13, y - h + 8, Math.max(1, a * 7))
-          }
-          if (m.id === target) this.marker(x, y - h - 26, m.kind === 'speaker' || (n >= 10 && n < 18))
-          else if (m.kind === 'letter') this.glint(x, y - h - 7, 6)
-          if (m.kind === 'route' && dist(g.p, m) < 340) this.text(x, y + 16, m.name, '#ffe8a9', 16)
-          if (over && dist(g.p, m) > 90 && !(m.kind === 'site' && n < 0))
-            this.text(x, y - h - (m.id === target ? 58 : 15), m.name)
-        },
-      ])
+            if (m.kind === 'ward' && g.has(m.id)) this.light(x, y - h / 2, 100, '#42f9ffba')
+            if (n >= 3 && n <= 7) {
+              const a = Math.sin(t * 3 + x)
+              if (a > -0.3) this.glint(x + 13, y - h + 8, Math.max(1, a * 7))
+            }
+            if (m.id === target) this.marker(x, y - h - 26, m.kind === 'speaker' || (n >= 10 && n < 18))
+            else if (m.kind === 'letter') this.glint(x, y - h - 7, 6)
+            if (m.kind === 'route' && dist(g.p, m) < 340) this.text(x, y + 16, m.name, '#ffe8a9', 16)
+            if (over && dist(g.p, m) > 90 && !(m.kind === 'site' && n < 0))
+              this.text(x, y - h - (m.id === target ? 58 : 15), m.name)
+          },
+        ])
     draws.sort(([a], [b]) => a - b).forEach(([, draw]) => draw())
     if (g.battle) flights(this)
     else {
@@ -645,8 +716,8 @@ export class View {
     }
     const target = g.objective[2]
     const markers = g.markers
-    if (g.battle) for (const u of g.battle.armyAlive) dot(u, '#80eaff', mini ? 18 : 12)
-    for (const f of g.foes) dot(f, '#ff5b49', mini ? 23 : 14)
+    if (g.battle) for (const u of g.battle.armyAlive) dot(u, '#80eaff', g.battle.grand ? 11 : mini ? 18 : 12)
+    for (const f of g.foes) dot(f, '#ff5b49', g.battle?.grand ? 12 : mini ? 23 : 14)
     for (const m of markers) {
       if (m.id === target) continue
       if (['gate', 'east', 'home', 'exit', 'trail', 'ward', 'throne', 'route', 'signal'].includes(m.kind))

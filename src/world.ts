@@ -7,6 +7,9 @@ export const areas = {
   coast: 'Amber Coast',
   frost: 'Frostvale',
   sky: 'Starfall Spire',
+  reach: 'Saffron Reach',
+  grove: 'Raincourt',
+  mere: 'Glassmere',
 }
 export type Zone = keyof typeof areas
 export const scale: Record<Zone, number> = {
@@ -17,6 +20,9 @@ export const scale: Record<Zone, number> = {
   coast: 1.75,
   frost: 1.75,
   sky: 1.25,
+  reach: 2,
+  grove: 2.125,
+  mere: 2.25,
 }
 export const district = ['mill', 'quarry', 'farm', 'market', 'barracks', 'castle'] as const
 export type District = (typeof district)[number]
@@ -29,10 +35,16 @@ export const arrival: Record<Zone, number[]> = {
   coast: [758, 203],
   frost: [787, 812],
   sky: [768, 764],
+  reach: [768, 800],
+  grove: [768, 800],
+  mere: [768, 800],
 }
 export const relations: Record<Zone, Zone[]> = {
   camp: ['woods', 'citadel', 'town', 'coast'],
-  town: ['camp', 'coast', 'frost', 'sky'],
+  town: ['camp', 'coast', 'frost', 'sky', 'reach', 'grove', 'mere'],
+  reach: ['town', 'grove', 'mere'],
+  grove: ['town', 'reach', 'mere'],
+  mere: ['town', 'reach', 'grove'],
   coast: ['town', 'camp', 'woods'],
   frost: ['town', 'woods', 'sky'],
   sky: ['town', 'frost'],
@@ -69,6 +81,7 @@ export const dir = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 export const step = (p: Point, a: number, d: number) => pt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)
 export const clamp = (x: number, l: number, h: number) => Math.max(l, Math.min(h, x))
 export type SpotKind =
+  | 'pledge'
   | 'post'
   | Building
   | 'wood'
@@ -103,6 +116,9 @@ const spots: Record<Zone, Spot[]> = {
   coast: [],
   frost: [],
   sky: [],
+  reach: [],
+  grove: [],
+  mere: [],
 }
 // Actors start at 10, terrain landmarks use their own artwork in the map.
 function add(
@@ -221,11 +237,105 @@ resources('coast', 'herbs', [541, 203], [681, 438], [1325, 450], [478, 642])
 resources('frost', 'wood', [503, 751], [473, 420], [1042, 695])
 resources('frost', 'stone', [261, 475], [633, 294], [1134, 409], [928, 822])
 resources('frost', 'herbs', [703, 540], [344, 553], [911, 674])
+// The three royal roads converge on Crownstead's north and south walls.
+road('town', 'reach', 425, 835, 47)
+road('town', 'grove', 389, 221, 47)
+road('town', 'mere', 1105, 216, 47)
+export const crowns = ['reach', 'grove', 'mere'] as const
+export type Crown = (typeof crowns)[number]
+export const isCrown = (z: Zone): z is Crown => crowns.some((k) => k === z)
+for (const [index, z] of crowns.entries()) {
+  const other = crowns.filter((k) => k !== z)
+  road(z, 'town', 768, 915, 47)
+  road(z, other[0], 183, 485)
+  road(z, other[1], 1356, 435)
+  add(
+    z,
+    'speaker',
+    685,
+    739,
+    ['Prince Navid', 'Empress Sui', 'King Oren'][index],
+    100 + index,
+    88,
+    ['navid', 'sui', 'oren'][index],
+  )
+  add(z, 'chest', index === 1 ? 317 : 1206, 252, 'Royal cache', 7, 49, z + 'Chest')
+  add(z, 'fire', 926, 732, 'Travelers’ hearth', 46, 80, z + 'Hearth')
+  resources(z, 'wood', [360 + index * 49, 676], [1000, 219], [244, 391 + index * 112])
+  resources(z, 'stone', [1162, 534 + index * 53], [370, 275 + index * 33], [527, 479])
+  resources(z, 'herbs', [444, 800], [1074, 390], [835 + index * 63, 281], [557, 609])
+}
+add('reach', 'pledge', 360, 544, 'Caravan camp', 104, 101, 'caravan')
+add('reach', 'pledge', 1124, 341, 'The last well', 46, 86, 'well')
+add('grove', 'pledge', 365, 560, 'Dusk lantern', 105, 101, 'dusk')
+add('grove', 'pledge', 783, 236, 'Midnight lantern', 105, 101, 'midnight')
+add('grove', 'pledge', 1167, 617, 'Dawn lantern', 105, 101, 'sunrise')
+add('mere', 'pledge', 391, 423, 'Mirror of winter', 106, 102, 'winter')
+add('mere', 'pledge', 1173, 520, 'Mirror of spring', 106, 102, 'spring')
+add('mere', 'pledge', 770, 477, 'Palace sundial', 111, 106, 'glass')
 export { spots }
 
 type Polygon = number[][]
 // Coordinates are in the 1536 x 1024 terrain atlases, measured at the actor's feet.
 const terrain: Record<Zone, Polygon[]> = {
+  reach: [
+    [
+      [144, 515],
+      [208, 248],
+      [434, 171],
+      [725, 157],
+      [781, 132],
+      [1136, 174],
+      [1389, 302],
+      [1386, 466],
+      [1341, 790],
+      [1097, 872],
+      [826, 888],
+      [810, 980],
+      [710, 980],
+      [700, 890],
+      [356, 839],
+      [145, 634],
+    ],
+  ],
+  grove: [
+    [
+      [94, 421],
+      [212, 218],
+      [692, 179],
+      [762, 144],
+      [871, 181],
+      [1251, 189],
+      [1451, 364],
+      [1392, 792],
+      [1157, 881],
+      [815, 926],
+      [800, 984],
+      [711, 984],
+      [697, 911],
+      [334, 849],
+      [131, 762],
+    ],
+  ],
+  mere: [
+    [
+      [93, 377],
+      [288, 199],
+      [679, 166],
+      [780, 131],
+      [852, 165],
+      [1250, 195],
+      [1431, 317],
+      [1393, 707],
+      [1196, 872],
+      [832, 921],
+      [815, 982],
+      [723, 982],
+      [680, 911],
+      [357, 890],
+      [122, 726],
+    ],
+  ],
   coast: [
     [
       [90, 441],

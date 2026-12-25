@@ -18,7 +18,11 @@ export const company: Record<Unit, { name: string; hp: number; cost: Cost; descr
     description: 'Heals one wounded ally at a time.',
   },
 }
-export const missions = ['vault', 'redwall', 'abbey', 'ivywall', 'dawn'] as const
+export const fronts = ['dunes', 'pass', 'eclipse'] as const
+export type Front = (typeof fronts)[number]
+export const pitched = (id: string): id is Front => fronts.some((k) => k === id)
+export const theater = { dunes: 'reach', pass: 'grove', eclipse: 'mere' } as const
+export const missions = ['vault', 'redwall', 'abbey', 'ivywall', 'dawn', ...fronts] as const
 export type Mission = (typeof missions)[number]
 export type Stronghold = 'redwall' | 'ivywall'
 type Accord = 'rival' | 'ally' | 'tribute'
@@ -49,6 +53,48 @@ export function validWar(s: Save) {
   )
 }
 export const missionsData = {
+  dunes: {
+    name: 'Saffron Reach',
+    type: 'Army battle',
+    title: 'Salt and bronze',
+    boss: 'scorpion',
+    unlock: 'pact-reach',
+    art: 0,
+    line: 'Navid unfolds a map drawn on the back of a water bill. “Every well on the Salt Road is linked by a tunnel. It can feel a boot hit the sand from a mile away. We’ll march anyway.”',
+    orders:
+      'Lead three wings against 63 soldiers. Hold two gold circles to cut the supply lines and rout the army. Dodge the Brass Sting’s rows of molten glass.',
+    result:
+      'Navid pulls a clock spring from the scorpion’s throat. A thousand boot prints run east. They are filling with water.',
+    reward: 'Salt Road · +10 gold each dawn and 40 gold now',
+  },
+  pass: {
+    name: 'Raincourt',
+    type: 'Army battle',
+    title: 'The lantern guard',
+    boss: 'raven',
+    unlock: 'pact-grove',
+    art: 1,
+    line: '“He taught me a sword stroke for each hour of the day,” says Sui, tying her sleeves. “The one he saved for midnight goes straight through the heart.”',
+    orders:
+      'Seize the three signal fires and defeat 63 soldiers. Duck between the cross-shaped strikes of Kuro, the raven swordmaster.',
+    result:
+      'Kuro folds his wings. In the lantern light he looks like a very old man. “Teach her the morning stroke first,” he tells Sui.',
+    reward: 'Morning stroke · +5 power and 40 gold',
+  },
+  eclipse: {
+    name: 'Glassmere',
+    type: 'Army battle',
+    title: 'The thirteenth hour',
+    boss: 'emperor',
+    unlock: 'pact-mere',
+    art: 3,
+    line: 'Oren puts his hand on the sundial. The shadow is pointing at you. “He has worn the faces of a hundred kings. I gave him his first one. He was my little brother.”',
+    orders:
+      'Capture all three standards under bombardment. Rout 72 imperial soldiers, then break through the Emperor’s ring of fire. His guard returns with each eclipse.',
+    result:
+      'The sword falls into the grass. Oren sits beside his brother until the hour ends. At first light, all three kingdoms set their clocks by the same small shadow, cast by a girl planting wheat.',
+    reward: 'Keeper of time · +30 max health and 60 gold',
+  },
   vault: {
     name: 'Cinder Vault',
     type: 'Dungeon',
@@ -122,6 +168,7 @@ export const missionsData = {
 export function missionReady(g: Game, id: Mission) {
   const w = g.s.war
   if (w.active || g.s.zone !== 'town' || !g.has('muster') || g.has('won-' + id)) return false
+  if (id === 'eclipse' && !(g.has('won-dunes') && g.has('won-pass'))) return false
   if (id === 'dawn') return w.redwall !== 'rival' && w.ivywall !== 'rival'
   return g.has(missionsData[id].unlock)
 }
@@ -145,6 +192,7 @@ export function outcome(g: Game, id: Mission) {
 }
 export const standard = { x: 768, y: 625 }
 export function onField(id: Mission, p: Point) {
+  if (pitched(id)) return p.x >= 290 && p.x <= 2244 && p.y >= 380 && p.y <= 1345
   const top =
     id === 'redwall' ? 302 : id === 'ivywall' ? 346 : id === 'abbey' ? 244 : id === 'vault' ? 222 : 235
   const edge = id === 'redwall' ? 235 : id === 'ivywall' ? 175 : 140
@@ -156,6 +204,10 @@ export function warAction(g: Game, id: string) {
     g.open(id)
     return
   }
+  if (g.page === 'council' && !w.active && (id === 'sun-front' || id === 'oath-front')) {
+    g.sunCouncil = id === 'sun-front'
+    return
+  }
   if (g.page === 'victory' && w.active && w.stage === 2) {
     const m = w.active
     if (isSiege(m) && !g.has('won-' + m)) {
@@ -164,7 +216,7 @@ export function warAction(g: Game, id: string) {
     } else if (id !== 'claim') return
     if (!g.has('won-' + m)) {
       g.flag('won-' + m)
-      g.s.bag.gold += m === 'dawn' ? 60 : isSiege(m) ? 40 : 28
+      g.s.bag.gold += m === 'dawn' || m === 'eclipse' ? 60 : isSiege(m) || pitched(m) ? 40 : 28
       g.earn(100)
     }
     g.travel('town')

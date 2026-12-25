@@ -102,7 +102,7 @@ try {
   assert.equal(await p.locator('dialog article').count(), 7)
   await action('atlas')
   await title('World atlas')
-  assert.equal(await p.locator('.pin').count(), 7)
+  assert.equal(await p.locator('.pin').count(), 10)
   await action('pin-sky')
   assert.ok(await p.locator('[data-act="go-sky"]').isDisabled())
   await p.keyboard.press('Escape')
@@ -121,6 +121,23 @@ try {
   assert.equal((await saved()).war.roster.guard, 3)
   await action('council')
   await snap('council')
+  await action('sun-front')
+  await action('pin-reach')
+  await title('World atlas')
+  await action('go-reach')
+  await action('travel')
+  await follow()
+  await title('Navid')
+  await action('navid')
+  assert.ok((await saved()).flags.includes('navid'))
+  await p.keyboard.press('j')
+  await action('sun')
+  await title('The Borrowed Sun')
+  assert.equal(await p.locator('dialog article').count(), 3)
+  await p.keyboard.press('Escape')
+  await travelTo('town')
+  await p.keyboard.press('c')
+  await action('oath-front')
   assert.ok(await p.locator('[data-act="brief-redwall"]').isDisabled())
   await action('brief-vault')
   await action('march')
@@ -188,7 +205,12 @@ try {
   await mobile.setViewportSize({ width: 844, height: 390 })
   await mobile.locator('[data-act="pause"]').tap()
   await mobile.locator('dialog[open] h2', { hasText: 'Game paused' }).waitFor()
-  await mobile.addInitScript((s) => localStorage.setItem('emberfall:1', JSON.stringify(s)), {
+  // One initializer across reloads so fixture order doesn't depend on Playwright.
+  await mobile.addInitScript(() => {
+    const save = sessionStorage.getItem('fixture')
+    if (save) localStorage.setItem('emberfall:1', save)
+  })
+  await mobile.evaluate((s) => sessionStorage.setItem('fixture', JSON.stringify(s)), {
     ...newGame(),
     zone: 'town',
     hero: { x: 768, y: 776 },
@@ -205,6 +227,31 @@ try {
   await mobile.locator('[data-act="parry"]').tap()
   await mobile.locator('#command [data-act=council]').tap()
   await mobile.locator('[data-act=withdraw]').tap()
+  await mobile.evaluate((s) => sessionStorage.setItem('fixture', JSON.stringify(s)), {
+    ...newGame(),
+    zone: 'town',
+    hero: { x: 963, y: 769 },
+    built: ['lodge'],
+    flags: ['bram', 'charter', 'muster', 'pact-reach', 'pact-grove', 'pact-mere', 'won-pass', 'won-dunes'],
+    war: { ...newGame().war, roster: { guard: 2, bow: 1, medic: 1 } },
+  })
+  await mobile.reload()
+  await mobile.waitForSelector('#loading', { state: 'hidden' })
+  await mobile.locator('#realmnav [data-act="council"]').tap()
+  await mobile.locator('[data-act=brief-eclipse]').tap()
+  await mobile.locator('[data-act=march]').tap()
+  assert.equal(await mobile.locator('#stance').innerText(), 'Charge')
+  assert.ok((await mobile.locator('#army-total').innerText()).endsWith('/64'))
+  await mobile.locator('[data-act=order]').tap()
+  assert.equal(await mobile.locator('#stance').innerText(), 'Hold')
+  await mobile.locator('#command [data-act=council]').tap()
+  await mobile.locator('[data-act=withdraw]').tap()
+  await mobile.locator('#realmnav [data-act=atlas]').tap()
+  await mobile.locator('[data-act=pin-grove]').tap()
+  await mobile.locator('[data-act=go-grove]').tap()
+  await mobile.locator('[data-act=travel]').tap()
+  await mobile.locator('#quest').tap()
+  await mobile.locator('[data-act=sui]').tap()
   await mobile.close()
   assert.deepEqual(errors, [])
   console.log('Passed boss, settings, portrait and landscape touch controls')

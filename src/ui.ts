@@ -1,3 +1,5 @@
+import { courts } from './sun.ts'
+import { crowns, isCrown } from './world.ts'
 import { council } from './council.ts'
 import { warAction } from './campaign.ts'
 import { Shield, Swords, Flag, Users } from 'lucide'
@@ -52,7 +54,12 @@ const picture = (sheet: 'kingdom' | 'people', i: number) => {
   const cols = sheet === 'kingdom' ? 3 : 4
   return `<i class="illustration ${sheet}" style="--cols:${cols};--ix:${i % cols};--iy:${Math.floor(i / cols)}"></i>`
 }
-const portrait = (n: number) => (n >= 50 ? picture('people', n - 50) : `<i class="portrait p${n}"></i>`)
+const portrait = (n: number) =>
+  n >= 100
+    ? `<i class="marshal" style="background-image:url('${asset('/art/envoys.webp')}');background-position:${((n - 100) * 100) / 3}% 0"></i>`
+    : n >= 50
+      ? picture('people', n - 50)
+      : `<i class="portrait p${n}"></i>`
 function slots(entries: [string, string, string, number][]) {
   return entries
     .map(([id, name, k, n]) =>
@@ -172,6 +179,7 @@ export class UI {
       b?.id,
       b?.order,
       b?.armyAlive.length,
+      b?.grand ? g.foes.length : 0,
       Math.ceil(b?.rallyCd ?? 0),
       Math.ceil(b?.cycle ?? 0),
       Math.ceil(g.parryCd),
@@ -230,13 +238,15 @@ export class UI {
     element('region').textContent = g.location
     if (b)
       element('clock').textContent =
-        b.id === 'abbey' && !b.bossPhase
-          ? 'Flood · ' + Math.ceil(b.cycle) + 's'
-          : b.siege && !b.bossPhase
-            ? 'Towers · ' + b.captured + '/2'
-            : b.bossPhase
-              ? 'Guardian'
-              : 'First wave'
+        b.grand && !b.bossPhase
+          ? 'Imperial · ' + g.foes.length
+          : b.id === 'abbey' && !b.bossPhase
+            ? 'Flood · ' + Math.ceil(b.cycle) + 's'
+            : b.siege && !b.bossPhase
+              ? 'Towers · ' + b.captured + '/2'
+              : b.bossPhase
+                ? 'Guardian'
+                : 'First wave'
     element('parry-count').textContent = g.parryCd > 0 ? String(Math.ceil(g.parryCd)) : ''
     element('parry-count').parentElement!.classList.toggle('cool', g.parryCd > 0)
     element('parry-count').parentElement!.classList.toggle('blocking', g.parryTime > 0)
@@ -322,6 +332,7 @@ export class UI {
         const zones = Object.keys(areas) as Zone[]
         const routes = relations[s.zone].map((z) => areas[z]).join(' · ')
         const pins = zones
+          .filter((z) => !isCrown(z))
           .map((z) => {
             const [x, y] = chart[z]
             const state =
@@ -329,12 +340,13 @@ export class UI {
             return `<button style="left:${x}%;top:${y}%" class="pin ${state} ${selected === z ? 'picked' : ''}" aria-pressed="${selected === z}" data-act="pin-${z}"><i></i>${areas[z]}</button>`
           })
           .join('')
+        const kingdoms = `<div class="royalroads">${crowns.map((z) => `<button class="pin road ${selected === z ? 'picked' : ''} ${z === s.zone ? 'here' : g.has('pact-' + z) ? 'visited' : ''}" data-act="pin-${z}" aria-pressed="${z === selected}"><img alt="" src="${asset('/art/' + z + '.webp')}"><span><i></i>${areas[z]}</span></button>`).join('')}</div>`
         show(
           'World atlas',
-          `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas.webp')}">${pins}</div>
+          `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas.webp')}">${pins}</div>${kingdoms}
           <div class="trip"><div><strong>${areas[selected]}</strong><p>${selected === s.zone ? 'Roads to ' + routes : reason || descriptions[selected]}</p></div>${selected === s.zone ? go('Local map', 'map') : action('go-' + selected, 'Travel', !!reason)}</div>`,
-          go('Kingdom', 'kingdom') + go('Star Roads', 'roads') + go('Close'),
-          'Emberfall · ' + s.realm.visited.length + ' / 7 discovered',
+          go('Kingdom', 'kingdom') + go('Star Roads', 'roads') + go('Borrowed Sun', 'sun') + go('Close'),
+          'Emberfall · ' + s.realm.visited.length + ' / ' + zones.length + ' discovered',
         )
         break
       }
@@ -406,6 +418,31 @@ export class UI {
         )
         break
       }
+      case 'sun': {
+        show(
+          'The Borrowed Sun',
+          `<p>Three kingdoms have lost the same hour. Earn each ruler’s pledge to rally six soldiers per pact. Deploy from the war council in Crownstead.</p>` +
+            crowns
+              .map((z) => {
+                const { mission, title, task, name } = courts[z]
+                const signed = g.has('pact-' + z),
+                  won = g.has('won-' + mission)
+                const text = won
+                  ? 'Victory · Allied'
+                  : signed
+                    ? 'Pact sealed · ' +
+                      (z === 'mere' && !(g.has('won-dunes') && g.has('won-pass'))
+                        ? 'Win at Saffron Reach and Raincourt.'
+                        : 'Deploy at the war council.')
+                    : 'Meet ' + name + '. ' + task
+                return `<article>${portrait(courts[z].portrait)}<div><strong>${title}</strong><p>${text}</p></div>${s.zone === z ? go('Follow', 'track') : signed && s.zone === 'town' ? go('Council', 'council') : go('Atlas', 'pin-' + (signed ? 'town' : z))}</article>`
+              })
+              .join(''),
+          go('War council', 'council') + go('World atlas', 'atlas'),
+          'Three kingdoms · Campaign',
+        )
+        break
+      }
       case 'roads': {
         const list = chronicles(g)
         show(
@@ -454,7 +491,7 @@ export class UI {
         break
       case 'fire':
         show(
-          s.zone === 'town' ? 'Town hearth' : 'Campfire',
+          s.zone === 'town' ? 'Town hearth' : isCrown(s.zone) ? 'Travelers’ hearth' : 'Campfire',
           '<p>Rest until morning to refill health and stamina. Timber, stone and sunleaf return across the realm. Your district sends its daily production. Opened chests stay empty.</p>',
           go('Rest until dawn', 'rest') + go('Brew tonics', 'pack'),
           areas[s.zone],
@@ -577,7 +614,10 @@ export class UI {
                 ? 'Pip follows you and heals you during battle.'
                 : 'Find a fox in the glen. Offer him two sprigs of sunleaf.',
             ),
-          go('The Star Roads', 'roads') + go('War council', 'council') + go('Follow objective', 'track'),
+          go('The Star Roads', 'roads') +
+            go('Borrowed Sun', 'sun') +
+            go('War council', 'council') +
+            go('Follow objective', 'track'),
           'The Hollow Bell · Chapter ' + (chapter + 1),
         )
         break
@@ -710,8 +750,10 @@ export class UI {
       this.back()
       return
     }
-    if (id.startsWith('pin-')) this.selection = id.slice(4) as Zone
-    else if (['atlas', 'kingdom', 'roads', 'market', 'fire'].includes(id)) g.open(id as Page)
+    if (id.startsWith('pin-')) {
+      this.selection = id.slice(4) as Zone
+      g.open('atlas')
+    } else if (['atlas', 'kingdom', 'roads', 'sun', 'market', 'fire'].includes(id)) g.open(id as Page)
     else if (id === 'track') g.track()
     else if (id.startsWith('build-')) g.build(id.slice(6) as Building)
     else if (id === 'brew' || id === 'forge') g.craft(id)

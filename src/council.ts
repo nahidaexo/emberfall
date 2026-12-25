@@ -1,5 +1,10 @@
+import { courts, sworn } from './sun.ts'
+import { crowns, areas } from './world.ts'
 import { asset } from './assets.ts'
 import {
+  pitched,
+  theater,
+  fronts,
   countArmy,
   capacity,
   company,
@@ -16,11 +21,14 @@ import type { Game } from './game.ts'
 import type { Cost } from './world.ts'
 type Show = (title: string, body: string, foot?: string, category?: string) => void
 type Action = (id: string, text: string, off?: boolean) => string
+function crest(i: number) {
+  return `<i class="marshal" style="background-image:url('${asset('/art/sun-fight.webp')}');background-position:0% ${(i * 100) / 3}%"></i>`
+}
 function bust(i: number) {
   return `<i class="marshal" style="background-position:${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / 3}%"></i>`
 }
 function scene(id: Mission) {
-  return `<img class="scout" src="${asset('/art/' + (id === 'dawn' ? 'town' : id) + '.webp')}" alt="">`
+  return `<img class="scout" src="${asset('/art/' + (id === 'dawn' ? 'town' : pitched(id) ? theater[id] : id) + '.webp')}" alt="">`
 }
 export function council(g: Game, show: Show, action: Action, cost: (c: Cost) => string) {
   const { s, battle: b } = g
@@ -29,7 +37,7 @@ export function council(g: Game, show: Show, action: Action, cost: (c: Cost) => 
   const back = action('council', 'War council')
   const dawn = missionsData.dawn
   const report = (id: Mission) =>
-    `<div class="report">${bust(missionsData[id].art)}<p>${outcome(g, id)}</p></div><p class="spoils">${missionsData[id].reward}</p>`
+    `<div class="report">${pitched(id) ? crest(missionsData[id].art) : bust(missionsData[id].art)}<p>${outcome(g, id)}</p></div><p class="spoils">${missionsData[id].reward}</p>`
   if (g.page === 'routed') {
     show(
       'The standard fell',
@@ -91,7 +99,11 @@ export function council(g: Game, show: Show, action: Action, cost: (c: Cost) => 
     }
     show(
       m.title,
-      scene(g.briefing) + `<p class="quote">${m.line}</p><p>${m.orders}</p><p class="spoils">${m.reward}</p>`,
+      scene(g.briefing) +
+        (pitched(g.briefing)
+          ? `<p class="spoils">${countArmy(g.s) + 42 + sworn(g).length * 6} allied troops · ${g.briefing === 'eclipse' ? 72 : 63} imperial troops · Start in Charge</p>`
+          : '') +
+        `<p class="quote">${m.line}</p><p>${m.orders}</p><p class="spoils">${m.reward}</p>`,
       action('march', 'Deploy army') + back,
       m.type + ' · ' + m.name,
     )
@@ -147,16 +159,29 @@ export function council(g: Game, show: Show, action: Action, cost: (c: Cost) => 
     }
     return `<div class="front">${scene(id)}<div class="crest"><b>${missionsData[id].name}</b><span>${status}</span></div>${row(first)}${row(id)}</div>`
   }
-  const done = missions.filter((id) => g.has('won-' + id)).length
+  const done = missions.filter((id) => !pitched(id) && g.has('won-' + id)).length
+  const campaign = `<div class="sunhead"><b>Royal armies</b><span>${sworn(g).length}/3 pacts · ${fronts.filter((id) => g.has('won-' + id)).length}/3 victories</span></div><p>Win a pact in each kingdom to add six soldiers to the 42 royal troops and your own recruits. The first two victories open the road to the Emperor.</p>
+  <div class="sunfronts">${crowns
+    .map((z) => {
+      const { mission: id, name } = courts[z],
+        m = missionsData[id]
+      const ready = canMarch(g, id),
+        signed = g.has(m.unlock)
+      return `<div class="front">${scene(id)}<div class="operation">${crest(m.art)}<div><strong>${areas[z]}</strong><small>${!signed ? 'Visit ' + name : !ready ? 'Win both fronts' : m.title}</small></div></div>${!signed ? action('pin-' + z, 'Find on atlas') : action('brief-' + id, g.has('won-' + id) ? 'Drill' : ready ? 'Scout' : 'Locked', !ready)}</div>`
+    })
+    .join('')}</div>`
   const final = g.has('won-dawn')
     ? report('dawn') + action('brief-dawn', 'Replay the last stand')
     : `<div class="operation lastStand">${bust(14)}<div><strong>${dawn.title}</strong><p>${missionReady(g, 'dawn') ? 'The Oath Eater descends on Crownstead.' : 'Set terms with both rulers to unlock the last stand.'}</p></div>${action('brief-dawn', 'Defend', !missionReady(g, 'dawn'))}</div>`
   show(
     'War council',
-    `<div class="fronts">${front('redwall')}${front('ivywall')}</div>${final}`,
+    `<div class="campaigns">${action('oath-front', 'The False Oath', !g.sunCouncil)}${action('sun-front', 'The Borrowed Sun', g.sunCouncil)}</div>` +
+      (g.sunCouncil ? campaign : `<div class="fronts">${front('redwall')}${front('ivywall')}</div>${final}`),
     action('recruit', 'Army · ' + countArmy(s) + '/' + capacity(s)) +
       action('kingdom', 'Kingdom') +
       action('back', 'Close'),
-    'The False Oath · ' + done + ' of 5 victories',
+    g.sunCouncil
+      ? 'The Borrowed Sun · ' + (countArmy(s) + 42 + sworn(g).length * 6) + ' allied troops'
+      : 'The False Oath · ' + done + ' of 5 victories',
   )
 }

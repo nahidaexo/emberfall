@@ -1,5 +1,5 @@
 import type { View } from './render.ts'
-import { scale, spots, regionPoint, district } from './world.ts'
+import { scale, spots, regionPoint, district, isCrown, crowns } from './world.ts'
 import { frontier, starOrder } from './realm.ts'
 
 type DrawList = [number, () => void][]
@@ -21,6 +21,62 @@ export function scenery(view: View, draws: DrawList) {
           Math.cos(t * speed + phase) < 0,
         ),
     ])
+  }
+  if (isCrown(z)) {
+    const i = crowns.indexOf(z)
+    // Royal households keep to the edge of the square, away from the patrols.
+    for (const [x, y] of [
+      [553, 245],
+      [1235, 725],
+      [573, 811],
+    ]) {
+      const p = regionPoint(z, x, y)
+      if (view.inFrame(p))
+        draws.push([
+          p.y,
+          () => {
+            c.save()
+            if (Math.abs(p.x - g.p.x) < 108 && g.p.y < p.y && g.p.y > p.y - 188) c.globalAlpha = 0.42
+            view.sprite(108 + i, p.x, p.y, 154)
+            c.restore()
+          },
+        ])
+    }
+    walk(103, 604, 855, 58, 60, 0.37, 2)
+    walk(61, 775, 177, 69, 96, 0.47, 1)
+    walk(60, 1234, 754, 56, 64, 0.3, 4)
+    if (g.has('pact-' + z))
+      for (let j = 0; j < 4; j++) walk(j % 2 ? 80 : 81, 844 + j * 38, 821, 61, 30, 0.5, 1)
+    const pack = g.caravan
+    if (pack && g.escorting)
+      draws.push([pack.y, () => view.sprite(104, pack.x, pack.y + Math.sin(t * 7) * 2, 103, pack.x < g.p.x)])
+    for (const m of spots[z]) {
+      if (m.kind !== 'pledge' || !g.has(m.id)) continue
+      if (z === 'grove') {
+        view.light(m.x + 11, m.y - 46, 148 + Math.sin(4 * t) * 8, '#ffad21ed')
+        for (let j = 0; j < 8; j++) {
+          const k = (j / 8 + t * 0.31) % 1
+          view.glint(m.x + 24 * Math.sin(j * 51 + t * 3), m.y - 48 - k * 102, 4 * (1 - k), '#ffef8a')
+        }
+      }
+      if (z === 'mere' && m.id !== 'glass') {
+        const q = regionPoint(z, 770, 477)
+        c.save()
+        c.beginPath()
+        c.moveTo(m.x, m.y - 62)
+        c.lineTo(q.x, q.y - 54)
+        c.lineWidth = 9
+        c.strokeStyle = '#e7aeff78'
+        c.stroke()
+        c.lineWidth = 3
+        c.strokeStyle = '#fffcec'
+        c.setLineDash([15, 9])
+        c.lineDashOffset = -58 * t
+        c.stroke()
+        c.restore()
+        view.light(q.x, q.y - 50, 95, '#ffdaf4be')
+      }
+    }
   }
   if (z === 'camp') {
     walk(58, 405, 615, 31, 49, 0.6, 0)
@@ -94,6 +150,22 @@ export function weather(v: View) {
     z = g.s.zone
   if (v.reduced) return
   c.save()
+  if (isCrown(z)) {
+    const sand = z === 'reach'
+    for (let i = 0; i < (sand ? 85 : 57); i++) {
+      const x = left + ((i * 237 + 1560 + t * (sand ? 128 : 25) + Math.cos(t * 2 + i) * 12) % vw)
+      const y = top + ((i * 359 + t * (sand ? 11 : z === 'grove' ? 51 : 19)) % vh)
+      if (z === 'mere' && i % 4 === 0) v.glint(x, y, 3 + Math.sin(i + t * 3) * 2, '#faf3ffbb')
+      else {
+        c.save()
+        c.translate(x, y)
+        c.rotate(sand ? -0.08 : t * 1.3 + i)
+        c.fillStyle = sand ? '#fff6bf8a' : z === 'grove' ? (i % 2 ? '#ff853ad5' : '#ffe369cd') : '#ffbdf6b8'
+        c.fillRect(-4, -2, sand ? 10 + (i % 34) : 8, sand ? 2 : 3 + Math.sin(i + 3 * t) * 2)
+        c.restore()
+      }
+    }
+  }
   if (z === 'frost') {
     for (let i = 0; i < 192; i++) {
       const x = left + ((i * 337 + 1700 + Math.sin(t + i) * 13 + t * (13 + (i % 21))) % vw)

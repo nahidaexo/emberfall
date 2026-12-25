@@ -1,5 +1,7 @@
+import { deployHost, bodyguard, bombard, linePosition } from './host.ts'
 import type { Game, Enemy } from './game.ts'
 import {
+  pitched,
   company,
   fortification,
   isSiege,
@@ -61,6 +63,12 @@ export class Battle {
     this.bannerMax = this.bannerHp = 530 + g.s.realm.ranks.castle * 115
     this.start()
   }
+  get grand() {
+    return pitched(this.id)
+  }
+  get required() {
+    return this.id === 'dunes' ? 2 : 3
+  }
   get siege() {
     return isSiege(this.id)
   }
@@ -87,6 +95,9 @@ export class Battle {
         title,
         'Defeat ' +
           {
+            dunes: 'the Brass Sting',
+            pass: 'Kuro',
+            eclipse: 'the Emperor',
             vault: 'Brasshorn',
             abbey: 'Mother Vesper',
             redwall: 'King Oran',
@@ -95,6 +106,12 @@ export class Battle {
           }[this.id],
         boss?.id ?? '',
       ]
+    }
+    if (this.grand) {
+      const post = g.nearest(this.markers)
+      return this.captured < this.required
+        ? [title, 'Hold circles · ' + this.captured + '/' + this.required, post?.id ?? '']
+        : [title, 'Rout the army · ' + g.foes.length + ' left', nearest?.id ?? '']
     }
     if (this.id === 'vault') {
       const molds = g.foes.filter((f) => f.kind === 'mold')
@@ -116,6 +133,7 @@ export class Battle {
   start() {
     const { g, id } = this
     g.stop()
+    g.stroke = undefined
     g.invul = 1.4
     g.dash = 0
     g.energy = 100
@@ -143,6 +161,7 @@ export class Battle {
       })
     }
     for (const k of units) for (let i = 0; i < g.s.war.roster[k]; i++) add(k)
+    if (this.grand) return deployHost(this, add)
     if (id === 'dawn') {
       for (const kingdom of ['redwall', 'ivywall'] as const)
         if (g.s.war[kingdom] === 'ally') {
@@ -245,7 +264,8 @@ export class Battle {
   boss() {
     const { g, id } = this
     const m = missionsData[id]
-    g.spawn(m.boss, m.boss, 768, this.siege ? 407 : 370)
+    g.spawn(m.boss, m.boss, this.grand ? 1267 : 768, this.grand ? 517 : this.siege ? 407 : 370)
+    if (this.grand) bodyguard(this)
     if (this.siege)
       this.squad(id === 'redwall' ? ['bolt', 'lancer'] : ['hex', 'thorn'], [
         [480, 436],
@@ -255,6 +275,7 @@ export class Battle {
   }
   advance() {
     const { g } = this
+    if (this.grand) this.posts = []
     g.s.war.stage = 1
     g.foes = []
     g.shots = []
@@ -265,7 +286,10 @@ export class Battle {
     this.cycle = 4
     this.volleys = 0
     g.heal(45)
-    g.tell((this.siege ? 'Gate breached' : 'The guardian wakes') + ' · +45 HP')
+    g.tell(
+      (this.grand ? 'The commander takes the field' : this.siege ? 'Gate breached' : 'The guardian wakes') +
+        ' · +45 HP',
+    )
     g.shake = 0.24
     g.sound('rift')
     g.changed()
@@ -284,6 +308,7 @@ export class Battle {
     } else if (
       f.kind === 'gatehouse' ||
       (f.kind === 'mold' && !g.foes.some((v) => v.kind === 'mold')) ||
+      (this.grand && !this.bossPhase && this.captured >= this.required && !g.foes.length) ||
       (this.id === 'dawn' && !g.foes.length)
     )
       this.advance()
@@ -320,17 +345,35 @@ export class Battle {
   target(f: Enemy): Point {
     if (this.id === 'dawn' && ((f.kind === 'wyrm' && f.turn % 2 === 1) || dist(f, standard) < 145))
       return standard
-    const ally = this.g.nearest(this.armyAlive, dist(f, this.g.p) * (isBoss(f) ? 0.74 : 1.1), f)
+    const ally = this.closest(f, dist(f, this.g.p) * (isBoss(f) ? 0.74 : 1.1))
     return (
       ally ??
       (this.id === 'dawn' && !isBoss(f) && dist(f, standard) < dist(f, this.g.p) ? standard : this.g.p)
     )
   }
+  closest(p: Point, limit: number) {
+    let near: Fighter | undefined,
+      best = limit * limit
+    for (const u of this.army) {
+      if (!u.hp) continue
+      const d = (u.x - p.x) ** 2 + (u.y - p.y) ** 2
+      if (d < best) {
+        near = u
+        best = d
+      }
+    }
+    return near
+  }
   wound(u: Fighter, hit: number) {
     // A single radial volley can overlap several times at its origin.
     if (this.elapsed < u.protectedUntil) return
     u.protectedUntil = this.elapsed + 0.35
-    const damage = Math.ceil(hit * (u.kind === 'guard' ? 0.62 : 1) * (this.order === 2 ? 0.64 : 1))
+    const damage = Math.ceil(
+      hit *
+        (this.grand ? (this.bossPhase ? 1.4 : 1.92) : 1) *
+        (u.kind === 'guard' ? 0.62 : 1) *
+        (this.order === 2 ? 0.64 : 1),
+    )
     u.hp = Math.max(0, u.hp - damage)
     this.g.effect('burst', u, u.hp ? '#ffac6b' : '#83d9ff', 0.28, u.hp ? 24 : 48)
   }
@@ -345,7 +388,7 @@ export class Battle {
     if (this.id === 'dawn' && threatens(f, standard)) this.hitBanner(hit)
   }
   intercept(p: Point, hit: number) {
-    const unit = this.g.nearest(this.armyAlive, 23, p)
+    const unit = this.closest(p, 23)
     if (unit) {
       this.wound(unit, hit)
       return true
@@ -367,13 +410,28 @@ export class Battle {
     u.cool -= dt * haste
     u.swing -= dt
     const center = this.order === 2 ? this.anchor : g.p
-    const formation = step(center, 2.4 * u.slot - 0.85, 64 + u.slot * 6)
+    const formation = this.grand ? linePosition(u, this) : step(center, 2.4 * u.slot - 0.85, 64 + u.slot * 6)
     const range = medic ? 320 : ranged ? 403 : 90
     const leash = this.order === 2 ? 250 : this.order === 1 ? Infinity : 325
-    const attackable = g.foes.filter((f) => dist(f, center) < leash + (ranged ? 180 : 0) && isTarget(f))
-    const foe =
-      g.nearest(attackable, Infinity, u) ??
-      g.nearest(
+    let foe: Enemy | undefined,
+      best = Infinity
+    if (!medic)
+      for (const f of g.foes) {
+        if (!isTarget(f)) continue
+        const place = this.grand ? formation : center
+        if (
+          this.order !== 1 &&
+          (f.x - place.x) ** 2 + (f.y - place.y) ** 2 >= (leash + (ranged ? 180 : 0)) ** 2
+        )
+          continue
+        const d = (u.x - f.x) ** 2 + (u.y - f.y) ** 2
+        if (d < best) {
+          foe = f
+          best = d
+        }
+      }
+    if (!foe && !this.grand)
+      foe = g.nearest(
         g.foes.filter((f) => f.kind === 'mold' || (this.captured && f.kind === 'gatehouse')),
         leash,
         u,
@@ -401,7 +459,9 @@ export class Battle {
         if (u.cool <= 0) {
           u.swing = 0.32
           u.cool = ranged ? 1.3 : 0.92
-          const force = Math.round((ranged ? 17 : 13) + g.damage * 0.1)
+          const force = Math.round(
+            ((ranged ? 17 : 13) + g.damage * 0.1) * (this.grand ? (isBoss(foe) ? 0.36 : 0.89) : 1),
+          )
           if (ranged) this.fly('arrow', u, foe, distance / 700, force, foe)
           else {
             g.effect('arc', u, '#aaf0ff', 0.17, 72, u.face)
@@ -416,7 +476,8 @@ export class Battle {
       g.move(u, u.face, dt * (this.order === 1 ? 197 : 226))
     }
     for (const other of this.army)
-      if (other !== u && other.hp && dist(u, other) < 54) g.move(u, dir(other, u), dt * 62)
+      if (other !== u && other.hp && (u.x - other.x) ** 2 + (u.y - other.y) ** 2 < 54 ** 2)
+        g.move(u, dir(other, u), dt * 62)
     if (dist(u, g.p) < 54) g.move(u, dir(g.p, u), dt * 105)
   }
 
@@ -451,7 +512,10 @@ export class Battle {
         if (p.progress === 1) {
           g.effect('burst', p, '#5affdc', 0.75, 138)
           g.sound('reward')
-          if (this.siege)
+          if (this.grand) {
+            g.tell('Battery silenced · ' + this.captured + '/' + this.required)
+            if (this.captured >= this.required && !g.foes.length) this.advance()
+          } else if (this.siege)
             g.tell(
               this.captured === 2
                 ? 'Both towers silenced · Gate exposed'
@@ -466,7 +530,8 @@ export class Battle {
     this.cycle -= dt
     if (this.cycle <= 0) {
       this.volleys++
-      if (id === 'vault') {
+      if (this.grand) bombard(this)
+      else if (id === 'vault') {
         this.cycle = this.bossPhase ? 3.1 : 4.3
         const point = copy(g.p)
         this.hazards.push({ ...point, t: 1.36, r: 98 })
