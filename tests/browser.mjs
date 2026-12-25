@@ -112,6 +112,38 @@ try {
   await action('mara')
   assert.ok((await saved()).flags.includes('mara'))
   console.log('Passed atlas, new quest dialogue, district, daily production, reload and locked portal')
+  await travelTo('town')
+  await p.keyboard.press('c')
+  await title('War council')
+  await action('muster')
+  await title('Muster the army')
+  await action('enlist-guard')
+  assert.equal((await saved()).war.roster.guard, 3)
+  await action('council')
+  await snap('council')
+  assert.ok(await p.locator('[data-act="brief-redwall"]').isDisabled())
+  await action('brief-vault')
+  await action('march')
+  await p.keyboard.press('t')
+  await p.keyboard.press('v')
+  await p.keyboard.press('z')
+  assert.equal(await p.locator('#stance').innerText(), 'Charge')
+  assert.ok((await p.locator('#rally-label').innerText()).endsWith('s'))
+  assert.equal((await saved()).war.active, 'vault')
+  await snap('vault')
+  await p.reload()
+  await p.waitForSelector('#loading', { state: 'hidden' })
+  await p.locator('#command:visible [data-act=council]').click()
+  await title('Field orders')
+  await action('withdraw')
+  assert.equal((await saved()).war.active, '')
+  await action('council')
+  await action('brief-abbey')
+  await action('march')
+  assert.equal((await saved()).war.active, 'abbey')
+  await p.keyboard.press('c')
+  await action('withdraw')
+  console.log('Passed war council, recruitment, dungeon deployment, commands, reload and retreat')
   const s = {
     ...newGame(),
     zone: 'citadel',
@@ -156,6 +188,23 @@ try {
   await mobile.setViewportSize({ width: 844, height: 390 })
   await mobile.locator('[data-act="pause"]').tap()
   await mobile.locator('dialog[open] h2', { hasText: 'Game paused' }).waitFor()
+  await mobile.addInitScript((s) => localStorage.setItem('emberfall:1', JSON.stringify(s)), {
+    ...newGame(),
+    zone: 'town',
+    hero: { x: 768, y: 776 },
+    flags: ['bram', 'charter', 'muster', 'won-vault'],
+    built: ['lodge'],
+    war: { ...newGame().war, active: 'redwall', roster: { guard: 2, bow: 1, medic: 1 } },
+  })
+  await mobile.reload()
+  await mobile.waitForSelector('#loading', { state: 'hidden' })
+  await mobile.locator('[data-act="order"]').tap()
+  assert.equal(await mobile.locator('#stance').innerText(), 'Charge')
+  await mobile.setViewportSize({ width: 390, height: 844 })
+  await mobile.locator('[data-act="rally"]').tap()
+  await mobile.locator('[data-act="parry"]').tap()
+  await mobile.locator('#command [data-act=council]').tap()
+  await mobile.locator('[data-act=withdraw]').tap()
   await mobile.close()
   assert.deepEqual(errors, [])
   console.log('Passed boss, settings, portrait and landscape touch controls')

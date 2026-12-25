@@ -49,7 +49,7 @@ game.sound = (id) => {
   a.play().catch(() => {})
 }
 function syncAudio() {
-  if (ui.muted || game.page || game.s.zone === 'citadel' || document.hidden) ambience.pause()
+  if (ui.muted || game.page || game.s.zone === 'citadel' || game.battle || document.hidden) ambience.pause()
   else if (game.started && ambience.paused) ambience.play().catch(() => {})
 }
 
@@ -83,7 +83,9 @@ function activate(id: string) {
     location.reload()
     return
   }
-  if (id === 'interact') game.interact()
+  if (id === 'order' || id === 'rally') game.battle?.command(id)
+  else if (id === 'parry') game.parry()
+  else if (id === 'interact') game.interact()
   else if (id === 'attack') game.attack()
   else if (id === 'dodge') {
     const [x, y] = direction()
@@ -101,6 +103,10 @@ const shortcuts: Record<string, string> = {
   '1': 'weapon0',
   '2': 'weapon1',
   '3': 'weapon2',
+  c: 'council',
+  t: 'order',
+  v: 'rally',
+  z: 'parry',
   q: 'pulse',
   f: 'drink',
   e: 'interact',

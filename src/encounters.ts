@@ -2,7 +2,9 @@ import { dir, dist, pt, regionPoint, step, type Point, type Spot } from './world
 import type { Game, Enemy } from './game.ts'
 import { count, starOrder, locked } from './realm.ts'
 import type { Zone } from './world.ts'
+import { warBeasts, fortification } from './campaign.ts'
 export const creatures = {
+  ...warBeasts,
   crab: { name: 'Reef crab', hp: 78, speed: 85, hit: 14, range: 110, art: 30, h: 58 },
   corsair: { name: 'Lost corsair', hp: 110, speed: 115, hit: 19, range: 141, art: 31, h: 82 },
   serpent: { name: 'Tide Queen', hp: 560, speed: 125, hit: 22, range: 283, art: 32, h: 158 },
@@ -14,7 +16,7 @@ export const creatures = {
   owl: { name: 'Astral Warden', hp: 1000, speed: 122, hit: 32, range: 339, art: 38, h: 184 },
 }
 export function isBoss(f: Enemy) {
-  return ['king', 'stag', 'serpent', 'owl'].includes(f.kind)
+  return ['king', 'stag', 'serpent', 'owl', 'bull', 'lion', 'cantor', 'briar', 'wyrm'].includes(f.kind)
 }
 type NewKind = keyof typeof creatures
 export function isNew(f: Enemy): f is Enemy & { kind: NewKind } {
@@ -149,6 +151,61 @@ export function pattern(f: Enemy) {
     for (let i = 0; i < n; i++) angles.push(a + (i * 2 * Math.PI) / n)
   }
   switch (f.kind) {
+    case 'bolt':
+      fan(1, 0)
+      break
+    case 'thorn':
+      charge = true
+      break
+    case 'hex':
+      color = '#7eff83'
+      fan(3, 0.22)
+      break
+    case 'bull':
+      color = '#ff9945'
+      if (f.turn % 2) charge = true
+      else {
+        circles.push(f.target)
+        for (let j = 1; j <= (phase ? 3 : 2); j++)
+          circles.push(step(f.target, a + Math.PI / 2, 125 * j), step(f.target, a - Math.PI / 2, 125 * j))
+      }
+      break
+    case 'cantor':
+      color = '#56ffef'
+      if (f.turn % 2) ring(phase ? 16 : 10)
+      else {
+        fan(phase ? 7 : 3, 0.32)
+        circles.push(f.target)
+      }
+      break
+    case 'lion':
+      color = '#ffb13a'
+      if (f.turn % 3 === 0) charge = true
+      else {
+        circles.push(pt(f.x, f.y))
+        if (phase || f.turn % 3 === 2) fan(phase ? 7 : 4, 0.31)
+      }
+      break
+    case 'briar':
+      color = '#9fff84'
+      if (f.turn % 2) {
+        for (let j = 0; j < 5; j++) circles.push(step(f, a, 80 + j * 114))
+      } else fan(phase ? 11 : 7, 0.23)
+      if (phase) circles.push(f.target)
+      break
+    case 'wyrm':
+      color = '#e491ff'
+      if (f.turn % 3 === 1) {
+        ring(phase ? 22 : 15)
+        circles.push(f.target)
+      } else if (f.turn % 3 === 2) {
+        charge = true
+        if (phase) ring(10)
+      } else {
+        fan(phase ? 9 : 6, 0.24)
+        for (let j = 0; j < 6; j++) circles.push(step(f.target, (j * Math.PI) / 3, 159))
+      }
+      break
     case 'serpent':
       color = '#36fbdc'
       if (f.turn % 2) fan(phase ? 7 : 5, 0.23)
@@ -203,7 +260,9 @@ export function threatens(f: Enemy, p: Point) {
 export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
   const data = creatures[f.kind],
     boss = isBoss(f)
-  const d = dist(f, g.p)
+  if (fortification(f.kind)) return
+  const prey = g.battle?.target(f) ?? g.p
+  const d = dist(f, prey)
   if (!f.active && (boss || g.s.wave || d < (f.kind === 'wisp' ? 295 : 225))) f.active = true
   if (!f.active) return
   if (boss && !f.enraged && f.hp <= f.max / 2) {
@@ -211,6 +270,11 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
     g.tell(
       (
         {
+          bull: 'Overheat · Get clear of the fault line',
+          cantor: 'Undertow · Watch the gaps in the choir',
+          lion: 'Last oath · Oran’s axe sprays fire',
+          briar: 'Wild growth · Vines seek your feet',
+          wyrm: 'Nightfall · Protect the standard',
           serpent: 'High tide · Watch the gaps between waves',
           stag: 'Whiteout · Dodge across the charge',
           owl: 'Eclipse · Keep moving between volleys',
@@ -225,6 +289,7 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
     const { angles, circles, charge, color } = pattern(f)
     const a = dir(f, f.target)
     if (threatens(f, g.p)) g.damageHero(data.hit, f)
+    g.battle?.strike(f, data.hit)
     if (charge) {
       const distance = dist(f, f.target)
       for (let i = 0; i < distance; i += 27) g.effect('dash', step(f, a, i), color, 0.34, 32)
@@ -242,20 +307,24 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
   }
   if (d <= data.range && f.cool <= 0) {
     f.turn++
-    f.target = { ...g.p }
+    f.target = pt(prey.x, prey.y)
     f.windMax = f.wind = boss ? (f.enraged ? 0.62 : 0.87) : 0.58
     f.radius =
-      f.kind === 'stag'
-        ? 58
-        : f.kind === 'golem'
-          ? 147
-          : f.kind === 'crab'
-            ? 116
-            : pattern(f).charge
-              ? 47
-              : 92
+      f.kind === 'lion' && f.turn % 3 !== 0
+        ? 186
+        : f.kind === 'briar'
+          ? 70
+          : f.kind === 'stag'
+            ? 58
+            : f.kind === 'golem'
+              ? 147
+              : f.kind === 'crab'
+                ? 116
+                : pattern(f).charge
+                  ? 47
+                  : 92
   } else if (d > data.range * 0.65 && f.hurt <= 0) {
-    g.move(f, dir(f, g.p), data.speed * dt * (f.enraged ? 1.36 : 1))
+    g.move(f, dir(f, prey), data.speed * dt * (f.enraged ? 1.36 : 1))
   }
   for (const other of g.foes) if (other !== f && dist(f, other) < 54) g.move(f, dir(other, f), dt * 57)
 }

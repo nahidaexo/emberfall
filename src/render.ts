@@ -5,6 +5,8 @@ import { Game, beasts, type Enemy } from './game.ts'
 import { scale, type District } from './world.ts'
 import { isBoss, isNew, pattern } from './encounters.ts'
 import { scenery, weather } from './atmosphere.ts'
+import { actorPose, animationSheets, legion } from './motion.ts'
+import { field, flights } from './warView.ts'
 const stride = [
   [49, 18, 340, 399],
   [495, 22, 329, 390],
@@ -77,6 +79,12 @@ const props = [
   [923, 833, 277, 383],
 ]
 const sheets = {
+  ...animationSheets,
+  redwall: new Image(),
+  ivywall: new Image(),
+  vault: new Image(),
+  abbey: new Image(),
+  legion: new Image(),
   town: new Image(),
   coast: new Image(),
   frost: new Image(),
@@ -121,6 +129,13 @@ export class View {
   point(x: number, y: number) {
     return pt(x / this.zoom + this.left, y / this.zoom + this.top)
   }
+  get size() {
+    return this.g.battle ? 1 : scale[this.g.s.zone]
+  }
+  get ground() {
+    const active = this.g.s.war.active
+    return active && active !== 'dawn' ? sheets[active] : sheets[this.g.s.zone]
+  }
   camera() {
     const { p } = this.g,
       w = innerWidth,
@@ -137,12 +152,12 @@ export class View {
     this.left = clamp(
       p.x - this.vw * 0.5 + shake * Math.sin(this.g.time * 100),
       0,
-      1536 * scale[this.g.s.zone] - this.vw,
+      1536 * this.size - this.vw,
     )
     this.top = clamp(
       p.y - this.vh * 0.55 + shake * Math.cos(this.g.time * 133),
       0,
-      1024 * scale[this.g.s.zone] - this.vh,
+      1024 * this.size - this.vh,
     )
     const k = this.zoom * ratio
     this.c.setTransform(k, 0, 0, k, -this.left * k, -this.top * k)
@@ -185,17 +200,19 @@ export class View {
   }
   sprite(n: number, x: number, y: number, h: number, flip = false, shadow = true) {
     const [source, frames, idx] =
-      n >= 70
-        ? ([sheets.stride, stride, n - 70] as const)
-        : n >= 50
-          ? ([sheets.people, people, n - 50] as const)
-          : n >= 40
-            ? ([sheets.kingdom, kingdom, n - 40] as const)
-            : n >= 30
-              ? ([sheets.monsters, monsters, n - 30] as const)
-              : n >= 10
-                ? ([sheets.actors, actors, n - 10] as const)
-                : ([sheets.props, props, n] as const)
+      n >= 80
+        ? ([sheets.legion, legion, n - 80] as const)
+        : n >= 70
+          ? ([sheets.stride, stride, n - 70] as const)
+          : n >= 50
+            ? ([sheets.people, people, n - 50] as const)
+            : n >= 40
+              ? ([sheets.kingdom, kingdom, n - 40] as const)
+              : n >= 30
+                ? ([sheets.monsters, monsters, n - 30] as const)
+                : n >= 10
+                  ? ([sheets.actors, actors, n - 10] as const)
+                  : ([sheets.props, props, n] as const)
     const [sx, sy, sw, sh] = frames[idx]
     const c = this.c,
       w = (h * sw) / sh
@@ -248,6 +265,11 @@ export class View {
     const hop = this.reduced ? 0 : moving ? Math.abs(pace) * 5 : Math.sin(t * 3) * 1.3
     const x = p.x,
       y = p.y
+    if (this.g.parryTime > 0) {
+      this.oval(x, y - 37, 53, 55, '#63eefe55')
+      this.oval(x, y - 37, 53, 55, '#b7fbff', 4)
+      this.glint(x + 35, y - 76, 12)
+    }
     if (this.g.counter > 0) {
       this.light(x, y - 34, 72, '#5fffee8f')
       this.oval(x, y - 3, 39, 14, '#a0fffc', 3)
@@ -339,12 +361,12 @@ export class View {
     }
   }
   monster(f: Enemy) {
-    const { time: t, p } = this.g,
+    const { time: t } = this.g,
       info = beasts[f.kind],
       c = this.c
     const hop = this.reduced
       ? 0
-      : ['bat', 'wisp', 'owl'].includes(f.kind)
+      : ['bat', 'wisp', 'owl', 'cantor', 'wyrm'].includes(f.kind)
         ? 20 + Math.sin(t * 6) * 8
         : f.active
           ? Math.abs(Math.sin(t * 9)) * 4
@@ -363,14 +385,12 @@ export class View {
         else this.glint(x, y - (f.kind === 'owl' ? 58 : 0), 3 + (i % 3), color)
       }
     } else if (f.enraged) this.light(f.x, f.y - 43, 120, '#ff360497')
-    if (f.hurt > 0) c.filter = 'brightness(220%)'
-    const airborne = ['bat', 'owl', 'wisp'].includes(f.kind)
     this.oval(f.x, f.y - 3, info.h * 0.41, Math.min(17, info.h * 0.156), '#160f255c')
-    const lean = f.wind > 0 && !this.reduced ? 1 - f.wind / f.windMax : 0
-    const lift = airborne ? hop : hop * 0.73
-    const lunge = step(f, dir(f, p), -lean * 14)
-    this.sprite(info.art, lunge.x, lunge.y - lift, info.h, f.x > p.x !== isNew(f), false)
-    c.filter = 'none'
+    if (f.kind === 'gatehouse' || f.kind === 'mold') {
+      this.sprite(info.art, f.x, f.y, info.h, false, false)
+      if (f.kind === 'gatehouse' && !this.g.battle?.captured) this.light(f.x, f.y - 85, 125, '#61bfffb0')
+      if (f.hp < f.max * 0.6) this.light(f.x, f.y - 20, 80, '#ff6b27ab')
+    } else actorPose(this, f, info.art, info.h, hop)
     if (isBoss(f)) {
       if (this.g.shielded) {
         this.oval(f.x, f.y - 65, 84, 84, '#af86ff3b')
@@ -378,7 +398,7 @@ export class View {
       }
       return
     }
-    const w = 58,
+    const w = f.kind === 'gatehouse' ? 152 : 58,
       y = f.y - info.h - 14 - hop
     c.fillStyle = '#281521'
     c.fillRect(f.x - w / 2 - 2, y - 2, w + 4, 10)
@@ -437,6 +457,13 @@ export class View {
       c.translate(s.x, s.y - 25)
       c.rotate(s.angle)
       if (s.hostile) {
+        if (!this.reduced) {
+          for (let j = 1; j <= 5; j++) {
+            c.globalAlpha = 0.63 - j * 0.1
+            this.oval(-j * 10, Math.sin(g.time * 22 - j) * 3, 10 - j, 7 - j, s.color || '#ff9946')
+          }
+          c.globalAlpha = 1
+        }
         this.light(0, 0, 39, s.color || '#ff4018')
         this.oval(-8, 0, 20, 8, (s.color || '#ff431a') + '88')
         this.oval(0, 0, 12, 10, s.color || '#fc5427')
@@ -488,10 +515,10 @@ export class View {
     const { g, c } = this,
       { zone } = g.s,
       t = this.reduced ? 0 : g.time
-    const size = scale[zone]
-    c.drawImage(sheets[zone], 0, 0, 1536 * size, 1024 * size)
+    const size = this.size
+    c.drawImage(this.ground, 0, 0, 1536 * size, 1024 * size)
     const night = clamp((Math.abs(g.hour - 12) - 5) / 2, 0, 1)
-    if (night > 0 && zone !== 'citadel') {
+    if (!g.battle && night > 0 && zone !== 'citadel') {
       c.fillStyle = `rgba(10,14,67,${night * (zone === 'camp' || zone === 'town' ? 0.55 : 0.29)})`
       c.fillRect(0, 0, 1536 * size, 1024 * size)
       this.light(g.p.x, g.p.y, 200, '#ffe49346')
@@ -504,7 +531,8 @@ export class View {
     }
     for (const f of g.foes) this.danger(f)
     const draws: [number, () => void][] = [[g.p.y, () => this.player()]]
-    scenery(this, draws)
+    if (g.battle) field(this, draws)
+    else scenery(this, draws)
     if (!this.reduced)
       for (const e of g.effects) {
         if (e.kind === 'dash' && e.r === 20) {
@@ -578,8 +606,11 @@ export class View {
         },
       ])
     draws.sort(([a], [b]) => a - b).forEach(([, draw]) => draw())
-    if (size === 1) this.ambient()
-    weather(this)
+    if (g.battle) flights(this)
+    else {
+      if (size === 1) this.ambient()
+      weather(this)
+    }
     this.fx()
     if (g.flash > 0 && !this.reduced) {
       c.fillStyle = `rgba(255,12,12,${g.flash * 0.85})`
@@ -592,14 +623,14 @@ export class View {
     const w = canvas.width,
       h = canvas.height
     c.save()
-    const size = scale[g.s.zone]
+    const size = this.size
     const center = pt(clamp(g.p.x, 560, 1536 * size - 560), clamp(g.p.y, 512, 1024 * size - 512))
     if (mini)
       c.setTransform(w / 1120, 0, 0, h / 1120, w / 2 - (center.x * w) / 1120, h / 2 - (center.y * h) / 1120)
     else c.setTransform(w / (1536 * size), 0, 0, h / (1024 * size), 0, 0)
     c.fillStyle = '#17291d'
     c.fillRect(-100, -100, 1736 * size, 1224 * size)
-    c.drawImage(sheets[g.s.zone], 0, 0, 1536 * size, 1024 * size)
+    c.drawImage(this.ground, 0, 0, 1536 * size, 1024 * size)
     c.fillStyle = '#211d2850'
     c.fillRect(0, 0, 1536 * size, 1024 * size)
     const dot = (p: Point, color: string, r: number) => {
@@ -614,6 +645,7 @@ export class View {
     }
     const target = g.objective[2]
     const markers = g.markers
+    if (g.battle) for (const u of g.battle.armyAlive) dot(u, '#80eaff', mini ? 18 : 12)
     for (const f of g.foes) dot(f, '#ff5b49', mini ? 23 : 14)
     for (const m of markers) {
       if (m.id === target) continue

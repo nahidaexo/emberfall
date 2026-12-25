@@ -1,3 +1,6 @@
+import { council } from './council.ts'
+import { warAction } from './campaign.ts'
+import { Shield, Swords, Flag, Users } from 'lucide'
 import { asset } from './assets.ts'
 import {
   createElement,
@@ -64,11 +67,13 @@ const instruction = `<div class="keylist">
  <span>Change weapon</span><b>1 · 2 · 3</b>
  <span>Dodge / sprint</span><b>Shift / hold R</b>
  <span>Frost nova / tonic</span><b>Q / F</b>
+ <span>Parry / War council</span><b>Z / C</b>
+ <span>Change orders / rally</span><b>T / V</b>
  <span>Pack / build</span><b>I / B</b>
  <span>Journal / map</span><b>J / M</b>
  <span>World atlas / kingdom</span><b>G / K</b>
  <span>Pause / back</span><b>Esc</b>
-</div><p>Tap the quest to follow it. On touchscreens, drag to move and tap enemies to keep attacking. A third hit in quick succession triggers a finisher. Dodge just before a red circle fills to recover the stamina cost and ready an instant finisher.</p>`
+</div><p>Tap the quest to follow it. On touchscreens, drag to move and tap enemies to keep attacking. A third hit in quick succession triggers a finisher. Dodge just before a red circle fills to recover the stamina cost and ready an instant finisher. Parry just before impact to reflect a bolt or block a blow, recover stamina and prime a finisher.</p>`
 
 export class UI {
   selection?: Zone
@@ -102,7 +107,12 @@ export class UI {
       ${button('controls', 'Settings & controls', icon(Settings, 23), 'frame square')}
       ${button('pause', 'Pause [Esc]', icon(Pause, 23), 'frame square')}
     </div>
-    <div id="realmnav">${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}</div>
+    <div id="realmnav">${button('council', 'War council [C]', icon(Swords, 22) + '<span>War council</span>', 'frame')}${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}</div>
+    <div id="command" hidden>
+      ${button('council', 'Field orders [C]', icon(Users, 19) + '<b id="army-total"></b>', 'frame')}
+      ${button('order', 'Cycle orders [T]', icon(Flag, 18) + '<b id="stance"></b>', 'frame')}
+      ${button('rally', 'Rally [V]', icon(Heart, 18) + '<b id="rally-label"></b>', 'frame')}
+    </div>
     <div id="books">${slots([
       ['pack', 'Backpack', 'I', 8],
       ['build', 'Build', 'B', 10],
@@ -115,7 +125,7 @@ export class UI {
       ['weapon2', 'Bow · Ranged volley', '3', 2],
       ['pulse', 'Frost nova · 35 stamina', 'Q', 12],
       ['drink', 'Tonic · Heal 55 HP', 'F', 3],
-    ])}</div>
+    ])}${button('parry', 'Parry [Z] · 15 stamina', key('Z') + icon(Shield, 32) + '<b id="parry-count"></b>', 'slot parry')}</div>
     <div id="touch">${button('dodge', 'Dodge [Shift]', icon(Footprints, 24), 'round')}${button('attack', 'Attack [Space]', art(0, 41), 'round')}</div>
     <button class="frame" data-act="interact" id="use" hidden></button>
     <button data-act="map" id="radar" aria-label="Open map" data-tip="Map [M]"><canvas width="280" height="280" id="minimap"></canvas><span>N</span></button>`
@@ -143,7 +153,7 @@ export class UI {
   }
   back() {
     const g = this.g
-    if (g.page === 'fallen') return
+    if (g.page === 'fallen' || g.page === 'victory') return
     g.open(g.page === 'reset' ? 'pause' : g.page ? null : 'pause')
   }
   update() {
@@ -157,7 +167,15 @@ export class UI {
     const near = g.near(),
       goal = g.objective
     const boss = g.foes.find(isBoss)
+    const b = g.battle
     const stamp = [
+      b?.id,
+      b?.order,
+      b?.armyAlive.length,
+      Math.ceil(b?.rallyCd ?? 0),
+      Math.ceil(b?.cycle ?? 0),
+      Math.ceil(g.parryCd),
+      g.parryTime > 0,
       boss?.hp,
       s.hp,
       s.zone,
@@ -181,6 +199,14 @@ export class UI {
     }
     if (stamp === this.lastStamp) return
     this.lastStamp = stamp
+    element('realmnav').hidden = !!b
+    element('command').hidden = !b
+    element('resources').hidden = !!b
+    if (b) {
+      element('army-total').textContent = b.armyAlive.length + '/' + b.army.length
+      element('stance').textContent = b.orderLabel
+      element('rally-label').textContent = b.rallyCd > 0 ? Math.ceil(b.rallyCd) + 's' : 'Rally'
+    }
     element('location').hidden = !!boss
     element('boss').hidden = !boss
     if (boss)
@@ -201,14 +227,26 @@ export class UI {
     q.innerHTML = `<strong><i></i>${goal[0]}</strong><span>${goal[1]} ${icon(ChevronRight, 15)}</span>${details}`
     element('clock').innerHTML =
       `${icon(g.hour > 18 || g.hour < 6 ? Moon : Sun, 21)} Day ${g.day} <i></i> ${pad(Math.floor(g.hour))}:${pad(Math.floor(s.minutes % 60))}`
-    element('region').textContent = areas[s.zone]
+    element('region').textContent = g.location
+    if (b)
+      element('clock').textContent =
+        b.id === 'abbey' && !b.bossPhase
+          ? 'Flood · ' + Math.ceil(b.cycle) + 's'
+          : b.siege && !b.bossPhase
+            ? 'Towers · ' + b.captured + '/2'
+            : b.bossPhase
+              ? 'Guardian'
+              : 'First wave'
+    element('parry-count').textContent = g.parryCd > 0 ? String(Math.ceil(g.parryCd)) : ''
+    element('parry-count').parentElement!.classList.toggle('cool', g.parryCd > 0)
+    element('parry-count').parentElement!.classList.toggle('blocking', g.parryTime > 0)
     for (let i = 0; i < 3; i++)
       element('weapon' + i + '-count').parentElement!.classList.toggle('selected', i === g.weapon)
     element('drink-count').innerText = String(s.bag.potions)
     element('pulse-count').innerText = g.pulseCd > 0 ? String(Math.ceil(g.pulseCd)) : ''
     element('pulse-count').parentElement!.classList.toggle('cool', g.pulseCd > 0)
     const use = element('use')
-    use.hidden = !near
+    use.hidden = !near || !!b
     if (near) {
       const verb =
         near.kind === 'site'
@@ -248,7 +286,12 @@ export class UI {
     const { g, dialog: d } = this,
       { s, page } = g
     if (page !== 'atlas') this.selection = undefined
-    d.classList.toggle('wide', page === 'atlas' || page === 'kingdom')
+    d.classList.toggle(
+      'wide',
+      page === 'atlas' ||
+        page === 'kingdom' ||
+        (page === 'council' && !g.battle && s.zone === 'town' && g.has('muster')),
+    )
     this.lastPage = page
     this.lastStamp = ''
     if (!page) {
@@ -257,7 +300,7 @@ export class UI {
     }
     const show = (title: string, body: string, foot = '', category = 'Emberfall', npc = -1) => {
       d.innerHTML = `<header>${npc >= 0 ? portrait(npc) : ''}<div><small>${category}</small><h2 id="title">${title}</h2></div>
-       ${page !== 'fallen' ? button('back', 'Close', icon(X, 22), 'close') : ''}</header>
+       ${page !== 'fallen' && page !== 'victory' ? button('back', 'Close', icon(X, 22), 'close') : ''}</header>
        <section>${body}</section>${foot ? `<footer>${foot}</footer>` : ''}`
       if (!d.open) d.showModal()
       d.scrollTop = 0
@@ -266,6 +309,13 @@ export class UI {
     const quote = (t: string) => `<p class="quote">“${t}”</p>`
     const supplies = `<div class="supplies">${items.map((k) => `<div>${art(itemArt[k], 42)}<b>${s.bag[k]}</b><small>${labels[k]}</small></div>`).join('')}</div>`
     switch (page) {
+      case 'council':
+      case 'victory':
+      case 'recruit':
+      case 'routed':
+      case 'brief':
+        council(g, show, action, (c) => this.cost(c))
+        break
       case 'atlas': {
         const selected = this.selection ?? s.zone
         const reason = travelRule(g, selected)
@@ -316,6 +366,7 @@ export class UI {
           stat + `<p class="tip">${tip}</p><div class="plots">${cards}</div>`,
           (s.zone === 'town' && ranks.market ? go('Trade', 'market') : '') +
             (s.zone === 'town' ? go('Rest', 'fire') : go('World atlas', 'atlas')) +
+            go('War council', 'council') +
             go('Camp buildings', 'build'),
           s.realm.order
             ? s.realm.order === 'shelter'
@@ -526,14 +577,14 @@ export class UI {
                 ? 'Pip follows you and heals you during battle.'
                 : 'Find a fox in the glen. Offer him two sprigs of sunleaf.',
             ),
-          go('The Star Roads', 'roads') + go('Follow objective', 'track'),
+          go('The Star Roads', 'roads') + go('War council', 'council') + go('Follow objective', 'track'),
           'The Hollow Bell · Chapter ' + (chapter + 1),
         )
         break
       }
       case 'map':
         show(
-          areas[s.zone],
+          g.location,
           `<canvas id="largeMap" width="900" height="600"></canvas><p class="legend">◆ Objective　 <em>● Gate</em>　 <b>● Enemy</b>　 ▲ You</p>`,
           go('World atlas', 'atlas') +
             go('Follow objective', 'track') +
@@ -621,14 +672,14 @@ export class UI {
         show(
           'Return to the fire',
           '<p>Bram carries you home. You keep every upgrade, recovered item and completed quest. Unfinished fights reset.</p>',
-          go('Wake in Briar Glen', 'revive'),
-          'Fallen in ' + areas[s.zone],
+          go(g.battle ? 'Regroup in Crownstead' : 'Wake in Briar Glen', 'revive'),
+          'Fallen in ' + g.location,
         )
         break
       case 'pause':
         show(
           'Game paused',
-          `<p>${areas[s.zone]} · Day ${g.day} · Level ${g.level}</p><p>${this.saved ? 'Progress saves automatically in this browser.' : 'Browser storage unavailable. Progress will last until you reload.'}</p>`,
+          `<p>${g.location} · Day ${g.day} · Level ${g.level}</p><p>${this.saved ? 'Progress saves automatically in this browser.' : 'Browser storage unavailable. Progress will last until you reload.'}</p>`,
           go('Resume') + go('Settings & controls', 'controls') + action('reset', 'New game', false, 'quiet'),
           'Emberfall · The Hollow Bell',
         )
@@ -669,6 +720,8 @@ export class UI {
       g.open(id as Page)
     else if (id === 'motion') this.view.reduced = !this.view.reduced
     else if (id === 'audio') this.muted = !this.muted
+    else if (id === 'council' || ['brief', 'council', 'recruit', 'victory', 'routed'].includes(g.page ?? ''))
+      warAction(g, id)
     else if (['story', 'atlas', 'market', 'kingdom'].includes(g.page ?? '')) regionalAction(g, id)
     else g.choose(id)
     this.panel()

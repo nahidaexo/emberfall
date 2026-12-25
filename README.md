@@ -1,12 +1,16 @@
-# Emberfall · The Hollow Bell & The Star Roads
+# Emberfall · The False Oath
 
 The king saved the valley from a wildfire by ringing a bell. The price was one voice from every home.
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
 
-**Version 1.1 adds The Star Roads.** Build the hearth lodge, open the atlas with **G** and travel to Crownstead. Existing saves load automatically in the same browser at the same address. You can start the seven new quests before or after finishing The Hollow Bell.
+**New in version 1.2** — Two orders bearing the same royal seal have sent rival armies to war. Trace the forgeries, lay siege to two castles and defend your own city in **The False Oath**.
 
-![World atlas with the seven regions of Emberfall](docs/atlas.webp)
+![The army of Crownstead at the walls of Redwake](docs/redwake.webp)
+
+[Watch the combat preview](docs/false-oath.mp4) · [Start the campaign](#the-false-oath) · [Controls](#controls)
+
+Existing saves load automatically in the same browser at the same address. The Hollow Bell and The Star Roads remain playable.
 
 ## Play locally
 
@@ -28,7 +32,39 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
 
+## The False Oath
+
+Build the hearth lodge and open the atlas with **G**. Travel to Crownstead and meet Ysra at the fountain. Press **C** or select **War council** and choose **Raise the banner**. You can begin before finishing either earlier campaign.
+
+![Choose a dungeon or castle on the War Council screen](docs/council.webp)
+
+### Command your army
+
+You start with two pikemen, a longbow and a chaplain. Spend timber, gold and sunleaf to recruit more soldiers. You can field six troops at first. Each barracks rank adds three places and 20 health per soldier. Wounded troops return for the next mission.
+
+- **Escort** keeps troops near Rowan. **Charge** sends them after enemies anywhere on the field. **Hold** anchors the formation at your current position and reduces damage to soldiers. Press **T** or tap the current order to switch.
+- **Rally** heals the company and speeds attacks for five seconds. Its cooldown is 18 seconds.
+- **Parry** just before impact to block a blow or reflect a bolt. A successful parry restores stamina and primes the next finisher. Watch for the enemy to draw back its weapon, then tap the shield just before the warning fills.
+
+### Choose your first front
+
+| Expedition | How to win | What changes |
+| --- | --- | --- |
+| Cinder Vault | Break three stone molds, dodge lines of furnace fire and face Brasshorn. | A catapult joins your sieges. |
+| Redwake | Capture a flank, breach the gate and defeat King Oran. | Set terms with the lion kingdom. |
+| Drowned Abbey | Silence three bells and shelter in their circles during floods. Defeat Mother Vesper. | Rally heals 54 HP instead of 24. |
+| Thornmere | Take the towers and survive Queen Ilex’s thorn volleys. | Set terms with the forest kingdom. |
+| Crownstead | Protect the blue standard through the assault and defeat the Oath Eater. | Gain 6 permanent power and see the result of your treaties. |
+
+Each dungeon unlocks the siege on its front. Hold either gold circle until the ring fills to open the gate to attacks. Take both to silence the towers and deal 55% more damage to the gate. If you clear the Cinder Vault first, the engineers bombard the gate as soon as you capture a flank.
+
+An **alliance** adds two reinforcements for the last stand. **Tribute** pays 12 gold each dawn. Each treaty is permanent. After a victory, use **Drill** to replay that mission with 35% tougher enemies and no additional campaign rewards.
+
+Reloading mid-battle restarts the current phase. Open the field orders with **C** to retreat with your army.
+
 ## The Star Roads
+
+![World atlas with the seven regions of Emberfall](docs/atlas.webp)
 
 Take the western road from Briar Glen or choose a destination in the atlas. The watchtower lets you jump directly between previously visited regions. Open the journal and select **The Star Roads** to check progress. A gold diamond at the edge of the radar points toward distant objectives.
 
@@ -49,7 +85,7 @@ In Crownstead, select a marked plot or press **K**. Each structure has two ranks
 | Quarry | 3 stone per day |
 | Farm | 2 sunleaf per day |
 | Market | 6 gold per day and access to trading |
-| Barracks | 4 additional weapon power |
+| Barracks | 4 weapon power, 3 army places and 20 HP per soldier |
 | Royal keep | 25 additional maximum health |
 
 Build the market and barracks to unlock the keep. After defeating the Astral Warden, speak to Ysra with a keep standing. Choose **Haven** for a daily tonic or **Vanguard** for 7 more power. The decision is permanent for that save.
@@ -65,6 +101,9 @@ Build the market and barracks to unlock the keep. After defeating the Astral War
 | Attack | Hold Space | Select an enemy to pursue and attack |
 | Sword, axe, bow | 1, 2, 3 | Select a weapon on the belt |
 | Dodge | Shift | Footprints button on touchscreens |
+| Parry | Z | Shield on the belt |
+| War council, field orders | C | Crossed swords or troop count |
+| Cycle orders, rally | T, V | Flag or heart during missions |
 | Frost nova, tonic | Q, F | Crystal or red bottle |
 | Backpack, build | I, B | Backpack or hammer |
 | Journal, local map | J, M | Book or parchment |
@@ -84,7 +123,9 @@ The gear menu includes reduced motion, sound and a controls guide.
 
 `src/game.ts` runs the simulation independently of the browser. `src/world.ts` defines terrain, routes and interactable objects. The kingdom and travel rules live in `src/realm.ts`, the new dialogue and quest log in `src/chronicle.ts`, and the regional enemies and attacks in `src/encounters.ts`. Canvas rendering and regional effects live in `src/render.ts` and `src/atmosphere.ts`. The HUD and story panels are in `src/ui.ts`, with input, audio and browser storage in `src/main.ts`.
 
-Run `npm test` for the simulation suite, including both campaigns, all four bosses, both charters, district production, travel, crafting, dodge timing and save migration. With the dev server running on port 3000, run the browser checks in a second terminal.
+The False Oath uses `src/campaign.ts` for progression and treaties, `src/battle.ts` for army behavior and field objectives, `src/council.ts` for screens, and `src/motion.ts` and `src/warView.ts` for combat animation.
+
+Run `npm test` for the simulation suite, including the three campaigns, nine bosses, both charters, the army and treaties, district production, combat timing and save migration. With the dev server running on port 3000, run the browser checks in a second terminal.
 
 ```sh
 npx playwright install chromium

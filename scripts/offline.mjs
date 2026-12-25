@@ -37,7 +37,7 @@ const html = text('index.html')
     (_, file) =>
       '<script>window.emberfallAssets=' +
       JSON.stringify(assets) +
-      ';for(const name of ["actors","icons","kingdom","people"]) document.documentElement.style.setProperty("--"+name,"url("+window.emberfallAssets["/art/"+name+".webp"]+")")</script>' +
+      ';for(const name of ["actors","icons","kingdom","people","legion"]) document.documentElement.style.setProperty("--"+name,"url("+window.emberfallAssets["/art/"+name+".webp"]+")")</script>' +
       '<script type="module">' +
       text(file).replaceAll('</script', '<\\/script') +
       '</script>',

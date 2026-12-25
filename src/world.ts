@@ -69,6 +69,7 @@ export const dir = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 export const step = (p: Point, a: number, d: number) => pt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)
 export const clamp = (x: number, l: number, h: number) => Math.max(l, Math.min(h, x))
 export type SpotKind =
+  | 'post'
   | Building
   | 'wood'
   | 'stone'

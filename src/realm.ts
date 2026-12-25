@@ -1,4 +1,5 @@
 import { areas, district, items, relations, spots, type Zone, type Cost, type District } from './world.ts'
+import { tributes } from './campaign.ts'
 import type { Game, Save } from './game.ts'
 
 export type Realm = {
@@ -61,7 +62,7 @@ export function yields(s: Save) {
     wood: r.mill * 4,
     stone: r.quarry * 3,
     herbs: r.farm * 2,
-    gold: r.market * 6,
+    gold: r.market * 6 + tributes(s) * 12,
     potions: s.realm.order === 'shelter' ? 1 : 0,
   }
 }

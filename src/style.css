@@ -1356,3 +1356,279 @@ dialog.wide header {
     font-size: 12px;
   }
 }
+
+/* The False Oath */
+.parry svg {
+  color: #98edff;
+  filter: drop-shadow(0 2px 2px #151521);
+  fill: #205379;
+  width: 65%;
+  height: 65%;
+}
+.slot.blocking {
+  box-shadow:
+    inset 0 0 16px #7cfeff,
+    0 0 13px #62dede;
+}
+#command {
+  position: absolute;
+  top: calc(var(--edge) + 56px);
+  right: var(--edge);
+  display: flex;
+  gap: 8px;
+}
+#command button {
+  padding: 7px 10px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font: 700 16px var(--pixel);
+}
+#command svg {
+  color: #93e6ff;
+}
+#command button:nth-child(2) svg,
+#realmnav [data-act='council'] svg {
+  color: #fce694;
+}
+#command button:last-child svg {
+  color: #ff9783;
+}
+.scout {
+  display: block;
+  width: 100%;
+  height: 118px;
+  object-fit: cover;
+  object-position: 50% 14%;
+  border-radius: 5px;
+  border: 1px solid #826040;
+}
+.fronts,
+.banners {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.front,
+.lastStand {
+  background: #17151bbe;
+  border: 1px solid #735233;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.front .scout {
+  border: 0;
+  border-radius: 0;
+  object-position: 50% 2%;
+  height: clamp(95px, 18vh, 146px);
+}
+.crest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: #4b2225;
+  color: #ffdf9d;
+  box-shadow: inset 0 0 17px #160f17a1;
+}
+.front + .front .crest {
+  background: #144539;
+}
+.crest b {
+  font: 700 23px var(--pixel);
+}
+.crest span {
+  font-size: 13px;
+}
+.marshal {
+  display: block;
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  background: url('/art/legion.webp') no-repeat;
+  background-size: 400% 400%;
+  filter: drop-shadow(0 3px 2px #110d17);
+}
+.operation,
+.report {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+}
+.operation + .operation {
+  border-top: 1px solid #473334;
+}
+.operation > div {
+  flex: 1;
+}
+.operation small,
+.spoils {
+  font-size: 14px;
+  color: #f6cb81;
+}
+.operation strong {
+  display: block;
+  font: 700 17px var(--pixel);
+}
+.operation p {
+  font-size: 14px;
+  margin: 4px 0;
+}
+.operation .action,
+.troop .action {
+  flex: 0 0 auto;
+  padding: 8px 11px;
+}
+.lastStand {
+  margin-top: 12px;
+  background: linear-gradient(110deg, #392541, #1c1924);
+}
+.lastStand .marshal {
+  width: 84px;
+  height: 84px;
+}
+.report {
+  padding: 0;
+  gap: 15px;
+}
+.report .marshal {
+  width: 100px;
+  height: 100px;
+}
+@media (max-width: 980px) {
+  #realmnav span {
+    display: none;
+  }
+  #realmnav button {
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 710px) {
+  .fronts {
+    grid-template-columns: 1fr;
+  }
+  .front .scout {
+    height: 88px;
+  }
+  .crest b {
+    font-size: 19px;
+  }
+  .crest {
+    padding: 5px 10px;
+  }
+  .operation {
+    padding: 6px 9px;
+  }
+  .operation .marshal,
+  .troop .marshal {
+    width: 45px;
+    height: 45px;
+  }
+  .operation .action,
+  .troop .action {
+    font-size: 14px;
+  }
+  .operation strong {
+    font-size: 15px;
+  }
+  .report .marshal {
+    width: 75px;
+    height: 75px;
+  }
+  #command button {
+    font-size: 13px;
+    padding: 6px;
+    gap: 3px;
+  }
+  #command {
+    gap: 6px;
+    top: 50px;
+  }
+  #command svg {
+    height: 15px;
+    width: 15px;
+  }
+}
+@media (min-width: 561px) and (max-width: 640px) {
+  #belt {
+    --slot: 38px;
+  }
+}
+@media (max-width: 560px) {
+  #hud:has(#command:not([hidden])) #location {
+    display: none;
+  }
+  #command {
+    flex-direction: column;
+    top: 84px;
+    align-items: flex-end;
+  }
+  #boss:not([hidden]) ~ #command {
+    top: 135px;
+  }
+  #command button {
+    min-width: 81px;
+    justify-content: center;
+  }
+  #quest {
+    max-width: 59vw;
+  }
+  #realmnav {
+    gap: 5px;
+  }
+}
+@media (max-width: 365px) {
+  #belt {
+    --slot: 39px;
+  }
+  #realmnav {
+    top: 133px;
+  }
+}
+
+#hud:has(#command:not([hidden])) ~ #message {
+  top: auto;
+  bottom: calc(var(--edge) + var(--slot) + 36px);
+}
+@media (max-width: 560px) {
+  #hud:has(#command:not([hidden])) ~ #message {
+    bottom: calc(var(--edge) + 143px);
+    max-width: 92vw;
+  }
+}
+@media (max-height: 485px) {
+  #hud:has(#command:not([hidden])) ~ #message {
+    max-width: 50vw;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+
+.draft {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 5px;
+}
+.troop .draft .action[data-act^='retire-'] {
+  padding: 3px 6px;
+  font-size: 13px;
+  color: #e1cbb7;
+  border-color: #75553c;
+}
+@media (max-width: 520px) {
+  .troop p {
+    font-size: 12px;
+  }
+  .troop .action {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .troop .cost {
+    flex-wrap: wrap;
+  }
+}
+
+.troop .draft {
+  flex: 0 0 auto;
+}
