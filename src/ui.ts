@@ -114,7 +114,7 @@ export class UI {
       ${button('controls', 'Settings & controls', icon(Settings, 23), 'frame square')}
       ${button('pause', 'Pause [Esc]', icon(Pause, 23), 'frame square')}
     </div>
-    <div id="realmnav">${button('council', 'War council [C]', icon(Swords, 22) + '<span>War council</span>', 'frame')}${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}</div>
+    <div id="realmnav">${button('council', 'War council [C]', icon(Swords, 22) + '<span>War council</span>', 'frame')}${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}${button('conquest', 'Conquest [N]', art(7, 31) + '<span>Conquest</span>', 'frame')}</div>
     <div id="command" hidden>
       ${button('council', 'Field orders [C]', icon(Users, 19) + '<b id="army-total"></b>', 'frame')}
       ${button('order', 'Cycle orders [T]', icon(Flag, 18) + '<b id="stance"></b>', 'frame')}
@@ -343,7 +343,7 @@ export class UI {
         const kingdoms = `<div class="royalroads">${crowns.map((z) => `<button class="pin road ${selected === z ? 'picked' : ''} ${z === s.zone ? 'here' : g.has('pact-' + z) ? 'visited' : ''}" data-act="pin-${z}" aria-pressed="${z === selected}"><img alt="" src="${asset('/art/' + z + '.webp')}"><span><i></i>${areas[z]}</span></button>`).join('')}</div>`
         show(
           'World atlas',
-          `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas.webp')}">${pins}</div>${kingdoms}
+          `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas2.webp')}">${pins}</div>${kingdoms}
           <div class="trip"><div><strong>${areas[selected]}</strong><p>${selected === s.zone ? 'Roads to ' + routes : reason || descriptions[selected]}</p></div>${selected === s.zone ? go('Local map', 'map') : action('go-' + selected, 'Travel', !!reason)}</div>`,
           go('Kingdom', 'kingdom') + go('Star Roads', 'roads') + go('Borrowed Sun', 'sun') + go('Close'),
           'Emberfall · ' + s.realm.visited.length + ' / ' + zones.length + ' discovered',
@@ -732,6 +732,21 @@ export class UI {
           'New game',
         )
         break
+      case 'conquest':
+        show('Conquest', '<p>Manage kingdoms, host armies and formations.</p>' + action('gov', 'Govern') + action('tax', 'Tax') + action('envoy', 'Envoy') + action('fort', 'Fortify') + action('scout', 'Scout'), go('Close'), 'The Age of Conquest')
+        break
+      case 'contracts':
+        show('Contracts', '<p>Side contracts and dungeon entrances.</p>' + action('accept', 'Accept') + action('claim', 'Claim') + action('abandon', 'Abandon'), go('Close'), 'Contracts')
+        break
+      case 'stable':
+        show('Stables', '<p>Buy and train horses for cavalry.</p>' + action('stable-buy-palfrey', 'Buy palfrey') + action('stable-train', 'Train'), go('Close'), 'Stables')
+        break
+      case 'armory':
+        show('Armory', '<p>Train weapons, enchant and wear equipment.</p>' + action('armory-train-greatsword', 'Train greatsword'), go('Close'), 'Armory')
+        break
+      case 'skills':
+        show('Skills', '<p>Choose a specialization and learn nodes.</p>' + action('skill-spec-warrior', 'Warrior') + action('skill-learn-w-cleave', 'Learn'), go('Close'), 'Skills')
+        break
       case 'controls':
         show(
           'Settings & controls',
@@ -753,12 +768,12 @@ export class UI {
     if (id.startsWith('pin-')) {
       this.selection = id.slice(4) as Zone
       g.open('atlas')
-    } else if (['atlas', 'kingdom', 'roads', 'sun', 'market', 'fire'].includes(id)) g.open(id as Page)
+    } else if (['atlas', 'kingdom', 'roads', 'sun', 'market', 'fire', 'conquest', 'contracts', 'stable', 'armory', 'skills', 'conquestEnding'].includes(id)) g.open(id as Page)
     else if (id === 'track') g.track()
     else if (id.startsWith('build-')) g.build(id.slice(6) as Building)
     else if (id === 'brew' || id === 'forge') g.craft(id)
     else if (id === 'drink') g.drink()
-    else if (['journal', 'pause', 'controls', 'build', 'pack', 'map', 'reset'].includes(id))
+    else if (['journal', 'pause', 'controls', 'build', 'pack', 'map', 'reset', 'conquest', 'contracts', 'stable', 'armory', 'skills'].includes(id))
       g.open(id as Page)
     else if (id === 'motion') this.view.reduced = !this.view.reduced
     else if (id === 'audio') this.muted = !this.muted

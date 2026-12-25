@@ -10,8 +10,18 @@ export const areas = {
   reach: 'Saffron Reach',
   grove: 'Raincourt',
   mere: 'Glassmere',
+  valdoria: 'Valdoria',
+  drakenshold: 'Drakenshold',
+  frostgard: 'Frostgard',
+  sylvaris: 'Sylvaris',
+  ashenmoor: 'Ashenmoor',
+  stormhaven: 'Stormhaven',
 }
 export type Zone = keyof typeof areas
+export const kingdomZones = ['valdoria', 'drakenshold', 'frostgard', 'sylvaris', 'ashenmoor', 'stormhaven'] as const
+export type KingdomZone = (typeof kingdomZones)[number]
+export const isKingdomZone = (z: Zone | string): z is KingdomZone =>
+  (kingdomZones as readonly string[]).includes(z)
 export const scale: Record<Zone, number> = {
   camp: 1,
   woods: 1,
@@ -23,6 +33,12 @@ export const scale: Record<Zone, number> = {
   reach: 2,
   grove: 2.125,
   mere: 2.25,
+  valdoria: 2,
+  drakenshold: 2,
+  frostgard: 2,
+  sylvaris: 2,
+  ashenmoor: 2,
+  stormhaven: 2,
 }
 export const district = ['mill', 'quarry', 'farm', 'market', 'barracks', 'castle'] as const
 export type District = (typeof district)[number]
@@ -38,10 +54,16 @@ export const arrival: Record<Zone, number[]> = {
   reach: [768, 800],
   grove: [768, 800],
   mere: [768, 800],
+  valdoria: [768, 800],
+  drakenshold: [768, 800],
+  frostgard: [768, 800],
+  sylvaris: [768, 800],
+  ashenmoor: [768, 800],
+  stormhaven: [768, 800],
 }
 export const relations: Record<Zone, Zone[]> = {
   camp: ['woods', 'citadel', 'town', 'coast'],
-  town: ['camp', 'coast', 'frost', 'sky', 'reach', 'grove', 'mere'],
+  town: ['camp', 'coast', 'frost', 'sky', 'reach', 'grove', 'mere', 'valdoria', 'stormhaven'],
   reach: ['town', 'grove', 'mere'],
   grove: ['town', 'reach', 'mere'],
   mere: ['town', 'reach', 'grove'],
@@ -50,6 +72,12 @@ export const relations: Record<Zone, Zone[]> = {
   sky: ['town', 'frost'],
   woods: ['camp', 'frost', 'coast', 'citadel'],
   citadel: ['camp'],
+  valdoria: ['town', 'frostgard', 'ashenmoor'],
+  drakenshold: ['frostgard', 'ashenmoor'],
+  frostgard: ['valdoria', 'drakenshold'],
+  sylvaris: ['ashenmoor', 'stormhaven'],
+  ashenmoor: ['valdoria', 'drakenshold', 'sylvaris'],
+  stormhaven: ['town', 'sylvaris'],
 }
 export const items = ['wood', 'stone', 'herbs', 'gold', 'potions'] as const
 export type Item = (typeof items)[number]
@@ -107,6 +135,11 @@ export type SpotKind =
   | 'star'
   | 'signal'
   | 'letter'
+  | 'board'
+  | 'shrine'
+  | 'dungeon'
+  | 'altar'
+  | 'stable'
 export type Spot = Point & { id: string; kind: SpotKind; name: string; sprite: number; height: number }
 const spots: Record<Zone, Spot[]> = {
   camp: [],
@@ -119,6 +152,12 @@ const spots: Record<Zone, Spot[]> = {
   reach: [],
   grove: [],
   mere: [],
+  valdoria: [],
+  drakenshold: [],
+  frostgard: [],
+  sylvaris: [],
+  ashenmoor: [],
+  stormhaven: [],
 }
 // Actors start at 10, terrain landmarks use their own artwork in the map.
 function add(
@@ -143,6 +182,7 @@ add('camp', 'east', 1388, 494, 'Whisperwood', 8, 88)
 add('camp', 'gate', 746, 190, 'Sunken Keep', -1, 74)
 add('camp', 'chest', 1437, 672, 'Traveler’s chest', 7, 46, 'gladeChest')
 add('camp', 'elin', 678, 344, 'Elin', 15, 73, 'rescued')
+add('camp', 'stable', 1120, 610, 'Royal stables', 43, 118, 'stable')
 add('woods', 'home', 130, 485, 'Briar Glen', 8, 80)
 add('woods', 'elin', 392, 318, 'Elin', 15, 73)
 add('woods', 'ward', 638, 751, 'Southern seal', 6, 98, 'south')
@@ -273,6 +313,92 @@ add('grove', 'pledge', 1167, 617, 'Dawn lantern', 105, 101, 'sunrise')
 add('mere', 'pledge', 391, 423, 'Mirror of winter', 106, 102, 'winter')
 add('mere', 'pledge', 1173, 520, 'Mirror of spring', 106, 102, 'spring')
 add('mere', 'pledge', 770, 477, 'Palace sundial', 111, 106, 'glass')
+
+// ── The Age of Conquest: six new kingdoms ────────────────────────────────────
+// Roads connect the new realms to Crownstead and to each other.
+road('town', 'valdoria', 1238, 792, 47)
+road('town', 'stormhaven', 218, 750, 47)
+road('valdoria', 'town', 768, 870, 47)
+road('valdoria', 'frostgard', 1270, 520)
+road('valdoria', 'ashenmoor', 290, 520)
+road('drakenshold', 'frostgard', 290, 520)
+road('drakenshold', 'ashenmoor', 768, 870)
+road('frostgard', 'valdoria', 290, 520)
+road('frostgard', 'drakenshold', 1270, 520)
+road('sylvaris', 'ashenmoor', 290, 520)
+road('sylvaris', 'stormhaven', 1270, 520)
+road('ashenmoor', 'valdoria', 290, 520)
+road('ashenmoor', 'drakenshold', 1270, 520)
+road('ashenmoor', 'sylvaris', 768, 870)
+road('stormhaven', 'town', 768, 870, 47)
+road('stormhaven', 'sylvaris', 290, 520)
+
+const kingdomInfo: Record<KingdomZone, { ruler: [string, string, number]; task: string[]; dungeons: [string, string, number, number][] }> = {
+  valdoria: {
+    ruler: ['aurelia', 'Empress Aurelia', 54],
+    task: ['Shrine of gold', 'Shrine of oaths', 'Shrine of crowns'],
+    dungeons: [['crimson', 'Crimson Citadel', 330, 640]],
+  },
+  drakenshold: {
+    ruler: ['vargr', 'Dragonlord Vargr', 55],
+    task: ['Dragonfire pyre', 'Wyrm egg altar', 'Rider’s oath stone'],
+    dungeons: [['dragonbone', 'Dragonbone Caverns', 1210, 360]],
+  },
+  frostgard: {
+    ruler: ['halvar', 'Jarl Halvar', 56],
+    task: ['Winter rune', 'Frozen banner', 'Hearth of ancestors'],
+    dungeons: [['frozen', 'The Frozen Abyss', 330, 640]],
+  },
+  sylvaris: {
+    ruler: ['sylva', 'Archdruid Sylva', 57],
+    task: ['Moonwell', 'Elder root', 'Fae ring'],
+    dungeons: [['moon', 'Temple of the Eternal Moon', 1210, 360]],
+  },
+  ashenmoor: {
+    ruler: ['morvane', 'Queen Morvane', 58],
+    task: ['Grave seal', 'Cursed reliquary', 'Pale brazier'],
+    dungeons: [
+      ['obsidian', 'The Obsidian Labyrinth', 340, 630],
+      ['cathedral', 'Cathedral of the Forgotten', 1040, 790],
+      ['abyssal', 'The Abyssal Throne', 700, 250],
+    ],
+  },
+  stormhaven: {
+    ruler: ['veya', 'Admiral Veya', 59],
+    task: ['Storm beacon', 'Tidal anchor', 'Thunder horn'],
+    dungeons: [['drowned', 'The Drowned Kingdom', 1210, 360]],
+  },
+}
+for (const z of kingdomZones) {
+  const info = kingdomInfo[z]
+  add(z, 'speaker', 720, 700, info.ruler[1], info.ruler[2], 90, info.ruler[0])
+  add(z, 'board', 860, 700, 'Contract board', 42, 106, 'board-' + z)
+  add(z, 'fire', 980, 660, 'Travelers’ hearth', 46, 82, z + 'Hearth')
+  add(z, 'chest', 1220, 700, 'Royal cache', 7, 49, z + 'Cache')
+  info.task.forEach((name, i) => {
+    const pos = [
+      [430, 470],
+      [1110, 460],
+      [760, 320],
+    ][i]
+    add(z, 'shrine', pos[0], pos[1], name, 46, 98, 'task-' + z + '-' + i)
+  })
+  resources(z, 'wood', [320, 410], [900, 790], [520, 820])
+  resources(z, 'stone', [960, 350], [370, 750], [1180, 420])
+  resources(z, 'herbs', [610, 360], [1180, 760], [570, 610])
+  info.dungeons.forEach(([id, name, x, y], _k) => {
+    add(z, 'dungeon', x, y, name, 48, 118, 'dg-' + id)
+    const rx = x < 768 ? x + 90 : x - 90
+    add(z, 'altar', rx, y - 70, name + ' · First trial', 45, 96, 'room-' + id + '-0')
+    add(z, 'altar', rx, y + 80, name + ' · Second trial', 45, 96, 'room-' + id + '-1')
+  })
+}
+// The Abyssal Throne's trials flank its entrance high in the ashen hills.
+spots.ashenmoor = spots.ashenmoor.map((m) =>
+  m.id.startsWith('room-abyssal')
+    ? { ...m, ...regionPoint('ashenmoor', m.id.endsWith('0') ? 590 : 810, 260) }
+    : m,
+)
 export { spots }
 
 type Polygon = number[][]
@@ -514,6 +640,90 @@ const terrain: Record<Zone, Polygon[]> = {
       [642, 834],
       [349, 834],
       [195, 728],
+    ],
+  ],
+  valdoria: [
+    [
+      [260, 310],
+      [760, 205],
+      [1270, 310],
+      [1350, 560],
+      [1260, 850],
+      [980, 900],
+      [768, 920],
+      [540, 900],
+      [250, 800],
+      [180, 520],
+    ],
+  ],
+  drakenshold: [
+    [
+      [260, 310],
+      [760, 205],
+      [1270, 310],
+      [1350, 560],
+      [1260, 850],
+      [980, 900],
+      [768, 920],
+      [540, 900],
+      [250, 800],
+      [180, 520],
+    ],
+  ],
+  frostgard: [
+    [
+      [260, 310],
+      [760, 205],
+      [1270, 310],
+      [1350, 560],
+      [1260, 850],
+      [980, 900],
+      [768, 920],
+      [540, 900],
+      [250, 800],
+      [180, 520],
+    ],
+  ],
+  sylvaris: [
+    [
+      [260, 310],
+      [760, 205],
+      [1270, 310],
+      [1350, 560],
+      [1260, 850],
+      [980, 900],
+      [768, 920],
+      [540, 900],
+      [250, 800],
+      [180, 520],
+    ],
+  ],
+  ashenmoor: [
+    [
+      [260, 310],
+      [760, 205],
+      [1270, 310],
+      [1350, 560],
+      [1260, 850],
+      [980, 900],
+      [768, 920],
+      [540, 900],
+      [250, 800],
+      [180, 520],
+    ],
+  ],
+  stormhaven: [
+    [
+      [260, 310],
+      [760, 205],
+      [1270, 310],
+      [1350, 560],
+      [1260, 850],
+      [980, 900],
+      [768, 920],
+      [540, 900],
+      [250, 800],
+      [180, 520],
     ],
   ],
 }

@@ -1,8 +1,10 @@
-# Emberfall · The Borrowed Sun
+# Emberfall · The Age of Conquest
 
 The king saved the valley from a wildfire by ringing a bell. The price was one voice from every home.
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
+
+**New in version 1.4** — Six new kingdoms join the map. Train ten new weapon classes, master four skill trees, breed warhorses and lead 300–500 soldiers in multi-stage sieges. Conquer or unite the realms and choose one of three endings.
 
 **New in version 1.3** — A king lends his brother an hour of sunlight. Seven centuries later, the dead are marching through it. Cross three new kingdoms, win their support and lead up to 72 troops against 72 imperial soldiers in **The Borrowed Sun**.
 

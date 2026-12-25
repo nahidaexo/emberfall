@@ -39,7 +39,7 @@ function answer(g, z) {
 }
 test('all royal roads lead both ways and quests grant one pact each across saves', () => {
   let g = ready()
-  assert.equal(Object.keys(areas).length, 10)
+  assert.equal(Object.keys(areas).length, 16)
   for (const z of crowns) {
     for (const k of relations[z]) {
       assert.ok(relations[k].includes(z))

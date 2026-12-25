@@ -1,5 +1,7 @@
 import { areas, district, items, relations, spots, type Zone, type Cost, type District } from './world.ts'
 import { isCrown, crowns } from './world.ts'
+import { isKingdomZone } from './world.ts'
+import { conquestDawn, kingdomStoryAction } from './conquest.ts'
 import { royalGoal, swear } from './sun.ts'
 import { tributes } from './campaign.ts'
 import type { Game, Save } from './game.ts'
@@ -112,6 +114,7 @@ export function dawn(g: Game) {
   s.collected = s.collected.filter((id) => id.endsWith('Chest'))
   const gain = yields(s)
   for (const key of items) s.bag[key] += days * gain[key]
+  conquestDawn(g)
   if (Object.values(gain).some(Boolean)) g.tell('Dawn · Crownstead delivered supplies')
 }
 export function locked(g: Game, z: Zone) {
@@ -144,6 +147,12 @@ export const descriptions = {
   camp: 'Return to the hearth. Supplies and completed quests travel with you.',
   woods: 'Claw marks score the far side of the bridge. Elin’s trail bends toward a hollow tree.',
   citadel: 'The road ends at a throne of glass. The Bell Keeper is waiting.',
+  valdoria: 'The gilded court of Empress Aurelia.',
+  drakenshold: 'The dragon aeries of Dragonlord Vargr.',
+  frostgard: 'The frozen halls of Jarl Halvar.',
+  sylvaris: 'The moonlit groves of Archdruid Sylva.',
+  ashenmoor: 'The shadowed moors of Queen Morvane.',
+  stormhaven: 'The storm-wracked coasts of Admiral Veya.',
 }
 export const chart: Record<Zone, number[]> = {
   reach: [17, 84],
@@ -156,6 +165,12 @@ export const chart: Record<Zone, number[]> = {
   sky: [52, 20],
   woods: [82, 54],
   citadel: [82, 28],
+  valdoria: [92, 70],
+  drakenshold: [78, 30],
+  frostgard: [62, 24],
+  sylvaris: [38, 30],
+  ashenmoor: [50, 60],
+  stormhaven: [12, 72],
 }
 export const starOrder = ['rising', 'low', 'west']
 export function count(g: Game, key: string) {
@@ -211,6 +226,10 @@ export function visible(g: Game, id: string, kind: string) {
 }
 export function regionalAction(g: Game, id: string) {
   const s = g.s
+  if (isKingdomZone(s.zone) && g.page === 'story') {
+    kingdomStoryAction(g, id)
+    return
+  }
   if (id.startsWith('raise-')) {
     const site = district.find((k) => k === id.slice(6))
     if (site && g.page === 'kingdom') settle(g, site)

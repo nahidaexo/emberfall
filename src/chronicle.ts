@@ -1,9 +1,12 @@
 import { isCrown } from './world.ts'
+import { isKingdomZone } from './world.ts'
+import { kingdomAudience } from './conquest.ts'
 import { royalAudience } from './sun.ts'
 import type { Game } from './game.ts'
 import { count, starOrder } from './realm.ts'
 
 export function audience(g: Game) {
+  if (isKingdomZone(g.s.zone)) return kingdomAudience(g, g.s.zone)
   if (isCrown(g.s.zone)) return royalAudience(g, g.s.zone)
   const reply = (
     name: string,

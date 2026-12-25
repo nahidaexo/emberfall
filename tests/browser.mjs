@@ -102,7 +102,7 @@ try {
   assert.equal(await p.locator('dialog article').count(), 7)
   await action('atlas')
   await title('World atlas')
-  assert.equal(await p.locator('.pin').count(), 10)
+  assert.equal(await p.locator('.pin').count(), 16)
   await action('pin-sky')
   assert.ok(await p.locator('[data-act="go-sky"]').isDisabled())
   await p.keyboard.press('Escape')

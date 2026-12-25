@@ -20,6 +20,32 @@ export const creatures = {
   wisp: { name: 'Star wisp', hp: 99, speed: 104, hit: 18, range: 322, art: 36, h: 64 },
   sentinel: { name: 'Sun sentinel', hp: 187, speed: 117, hit: 26, range: 199, art: 37, h: 93 },
   owl: { name: 'Astral Warden', hp: 1000, speed: 122, hit: 32, range: 339, art: 38, h: 184 },
+  halberd: { name: 'Halberdier', hp: 60, speed: 95, hit: 12, range: 130, art: 30, h: 70 },
+  duelist: { name: 'Duelist', hp: 50, speed: 130, hit: 10, range: 100, art: 31, h: 64 },
+  wyvern: { name: 'Wyvern', hp: 70, speed: 140, hit: 14, range: 150, art: 32, h: 78 },
+  cinder: { name: 'Cinder hound', hp: 55, speed: 120, hit: 11, range: 110, art: 33, h: 60 },
+  yeti: { name: 'Yeti', hp: 80, speed: 80, hit: 16, range: 120, art: 34, h: 90 },
+  valkyrie: { name: 'Valkyrie', hp: 65, speed: 125, hit: 13, range: 140, art: 35, h: 76 },
+  treant: { name: 'Treant', hp: 90, speed: 60, hit: 15, range: 130, art: 36, h: 95 },
+  pixie: { name: 'Pixie', hp: 40, speed: 150, hit: 8, range: 200, art: 37, h: 50 },
+  ghoul: { name: 'Ghoul', hp: 55, speed: 100, hit: 12, range: 110, art: 38, h: 66 },
+  necro: { name: 'Necromancer', hp: 50, speed: 85, hit: 14, range: 220, art: 39, h: 72 },
+  raider: { name: 'Raider', hp: 60, speed: 115, hit: 12, range: 120, art: 40, h: 70 },
+  siren: { name: 'Siren', hp: 50, speed: 100, hit: 11, range: 230, art: 41, h: 64 },
+  colossus: { name: 'The Gilded Colossus', hp: 2200, speed: 70, hit: 30, range: 160, art: 90, h: 190 },
+  ignaroth: { name: 'Ignaroth, the Ancient Flame Dragon', hp: 3200, speed: 110, hit: 34, range: 260, art: 91, h: 210 },
+  fenrath: { name: 'Fenrath, the Frost Beast', hp: 2600, speed: 120, hit: 30, range: 220, art: 92, h: 195 },
+  nythera: { name: 'Queen Nythera, the Moon Witch', hp: 2400, speed: 100, hit: 28, range: 300, art: 93, h: 180 },
+  hollow: { name: 'The Hollow Titan', hp: 3500, speed: 60, hit: 36, range: 180, art: 94, h: 220 },
+  tempest: { name: 'The Tempest Sovereign', hp: 2800, speed: 130, hit: 32, range: 280, art: 95, h: 200 },
+  varkos: { name: 'Varkos, the Blood Emperor', hp: 3000, speed: 105, hit: 33, range: 200, art: 96, h: 195 },
+  rimewraith: { name: 'The Frostbound Regent', hp: 2500, speed: 95, hit: 29, range: 240, art: 97, h: 185 },
+  eyes: { name: 'The Thousand-Eyed Guardian', hp: 2300, speed: 90, hit: 27, range: 260, art: 98, h: 175 },
+  oracle: { name: 'The Moonbound Oracle', hp: 2400, speed: 80, hit: 28, range: 280, art: 99, h: 180 },
+  malachar: { name: 'Malachar, the Fallen General', hp: 2700, speed: 100, hit: 31, range: 200, art: 100, h: 190 },
+  choir: { name: 'The Forgotten Choir', hp: 2600, speed: 70, hit: 30, range: 260, art: 101, h: 185 },
+  admiral: { name: 'The Drowned Admiral', hp: 2500, speed: 110, hit: 29, range: 250, art: 102, h: 180 },
+  abyssal: { name: 'The Abyssal King', hp: 4200, speed: 80, hit: 40, range: 300, art: 103, h: 230 },
 }
 export function isBoss(f: Enemy) {
   return [
@@ -36,6 +62,8 @@ export function isBoss(f: Enemy) {
     'raven',
     'vixen',
     'emperor',
+    'colossus', 'ignaroth', 'fenrath', 'nythera', 'hollow', 'tempest',
+    'varkos', 'rimewraith', 'eyes', 'oracle', 'malachar', 'choir', 'admiral', 'abyssal',
   ].includes(f.kind)
 }
 type NewKind = keyof typeof creatures
@@ -352,7 +380,7 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
           stag: 'Whiteout · Dodge across the charge',
           owl: 'Eclipse · Keep moving between volleys',
         } as Record<string, string>
-      )[f.kind],
+      )[f.kind] || 'Enraged!',
     )
     g.effect('ring', f, pattern(f).color, 0.7, 225)
   }

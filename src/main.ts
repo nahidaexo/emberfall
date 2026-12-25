@@ -90,7 +90,11 @@ function activate(id: string) {
   else if (id === 'dodge') {
     const [x, y] = direction()
     game.dodge(x, y)
-  } else if (id.startsWith('weapon')) game.weapon = Number(id.slice(-1))
+  }   else if (id === 'heavy') game.heavy()
+  else if (id === 'ultimate') game.ultimate()
+  else if (id === 'mount') game.toggleMount()
+  else if (id === 'conquest') game.open('conquest')
+  else if (id.startsWith('weapon')) game.weapon = Number(id.slice(6))
   else if (id === 'pulse') game.pulse()
   else ui.menu(id)
   if (game.page) clear()
@@ -103,6 +107,18 @@ const shortcuts: Record<string, string> = {
   '1': 'weapon0',
   '2': 'weapon1',
   '3': 'weapon2',
+  '4': 'weapon3',
+  '5': 'weapon4',
+  '6': 'weapon5',
+  '7': 'weapon6',
+  '8': 'weapon7',
+  '9': 'weapon8',
+  '0': 'weapon9',
+  '-': 'weapon10',
+  h: 'mount',
+  x: 'heavy',
+  o: 'ultimate',
+  n: 'conquest',
   c: 'council',
   t: 'order',
   v: 'rally',
