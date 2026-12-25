@@ -36,6 +36,7 @@ import {
 import { audience, chronicles } from './chronicle.ts'
 import { district, spots, relations, type Zone, type Item } from './world.ts'
 import { isBoss } from './encounters.ts'
+import { conquestAction } from './conquest.ts'
 import { beasts, Game, type Page } from './game.ts'
 import { areas, buildings, plans, items, labels, itemArt, clamp, type Cost, type Building } from './world.ts'
 import { View } from './render.ts'
@@ -733,7 +734,7 @@ export class UI {
         )
         break
       case 'conquest':
-        show('Conquest', '<p>Manage kingdoms, host armies and formations.</p>' + action('gov', 'Govern') + action('tax', 'Tax') + action('envoy', 'Envoy') + action('fort', 'Fortify') + action('scout', 'Scout'), go('Close'), 'The Age of Conquest')
+        show('Conquest', '<p>Manage kingdoms, host armies and formations.</p>' + action('gov', 'Govern') + action('tax', 'Tax') + action('envoy', 'Envoy') + action('fort', 'Fortify') + action('scout', 'Scout') + action('battle-grand', 'Start grand battle (300-500)'), go('Close'), 'The Age of Conquest')
         break
       case 'contracts':
         show('Contracts', '<p>Side contracts and dungeon entrances.</p>' + action('accept', 'Accept') + action('claim', 'Claim') + action('abandon', 'Abandon'), go('Close'), 'Contracts')
@@ -776,6 +777,7 @@ export class UI {
     else if (['journal', 'pause', 'controls', 'build', 'pack', 'map', 'reset', 'conquest', 'contracts', 'stable', 'armory', 'skills'].includes(id))
       g.open(id as Page)
     else if (id === 'motion') this.view.reduced = !this.view.reduced
+    else if (g.page === 'conquest') conquestAction(g, id)
     else if (id === 'audio') this.muted = !this.muted
     else if (id === 'council' || ['brief', 'council', 'recruit', 'victory', 'routed'].includes(g.page ?? ''))
       warAction(g, id)

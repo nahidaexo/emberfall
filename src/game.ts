@@ -1196,6 +1196,8 @@ export class Game {
     this.dodgeCd -= dt
     this.pulseCd -= dt
     this.ultCd = Math.max(0, this.ultCd - dt)
+    if (this.mounted && this.moving) this.charge = Math.min(1.5, this.charge + dt * 2.2)
+    else this.charge = Math.max(0, this.charge - dt * 3)
     this.parryCd = Math.max(0, this.parryCd - dt)
     this.parryTime = Math.max(0, this.parryTime - dt)
     this.flash -= dt

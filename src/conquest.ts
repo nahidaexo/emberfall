@@ -1,5 +1,7 @@
 // Emberfall v1.4 - conquest state, host armies, kingdoms, dungeons and side contracts.
 import type { Cost } from './world.ts'
+import { regionPoint } from './world.ts'
+import { Battle } from './battle.ts'
 import type { Game, Save } from './game.ts'
 import { newArmory, newSkills, newHorse, equipmentForBoss } from './armory.ts'
 
@@ -266,8 +268,25 @@ export function summonDungeonBoss(g: Game, id: string) {
   const m = g.markers.find((x) => x.id === id)
   if (m) g.spawn(meta.boss as any, meta.boss, m.x, m.y + 40)
 }
-export function populateKingdom(_g: Game) {
-  // light patrols
+export function populateKingdom(g: Game) {
+  const z = g.s.zone
+  const patrols: Record<string, [string, number, number][]> = {
+    valdoria: [['duelist', 420, 520], ['halberd', 980, 460], ['duelist', 760, 700]],
+    drakenshold: [['cinder', 500, 560], ['wyvern', 1080, 380], ['cinder', 760, 720]],
+    frostgard: [['yeti', 400, 600], ['valkyrie', 1120, 420], ['yeti', 780, 760]],
+    sylvaris: [['treant', 460, 540], ['pixie', 1040, 400], ['treant', 760, 740]],
+    ashenmoor: [['ghoul', 380, 580], ['necro', 1100, 440], ['ghoul', 760, 720]],
+    stormhaven: [['raider', 520, 560], ['siren', 1080, 400], ['raider', 760, 760]],
+  }
+  const list = patrols[z]
+  if (list) {
+    list.forEach(([kind, x, y], i) => {
+      const id = z + '-patrol-' + i
+      if (g.s.dead.includes(id)) return
+      const pos = regionPoint(z as any, x, y)
+      g.spawn(kind as any, id, pos.x, pos.y)
+    })
+  }
 }
 export function onKingdomKill(g: Game, f: any) {
   const s = g.s
@@ -306,6 +325,11 @@ export function conquestDawn(g: Game) {
 }
 export function startGrand(g: Game, mode: string, kingdom?: string) {
   g.grand = { mode, kingdom, units: countHost(g.s.conquest.host), stage: 0, active: true }
+  if (!g.s.flags.includes('muster')) g.s.flags.push('muster')
+  g.s.war.active = 'eclipse'
+  g.s.war.stage = 0
+  g.s.zone = 'town'
+  g.battle = new Battle(g, 'eclipse')
   g.tell('Grand battle begins · ' + mode)
 }
 export function grandResult(g: Game, win: boolean, _mode: string, kingdom?: string) {

@@ -11,10 +11,14 @@ const wing = (i: number) => 1267 + ((i % 3) - 1) * 642
 const file = (i: number) => ((Math.floor(i / 3) % 7) - 3) * 78
 export function deployHost(b: Battle, add: (kind: Unit) => void) {
   const { g, id } = b
-  for (let i = 0; i < 42; i++) add(i < 30 ? 'guard' : i < 39 ? 'bow' : 'medic')
-  for (const pact of sworn(g)) {
-    for (let i = 0; i < 6; i++)
-      add(i < (pact === 'grove' ? 2 : 4) ? 'guard' : pact === 'mere' ? 'medic' : 'bow')
+  if (g.grand) {
+    for (let i = 0; i < 200; i++) add(i < 150 ? 'guard' : i < 185 ? 'bow' : 'medic')
+  } else {
+    for (let i = 0; i < 42; i++) add(i < 30 ? 'guard' : i < 39 ? 'bow' : 'medic')
+    for (const pact of sworn(g)) {
+      for (let i = 0; i < 6; i++)
+        add(i < (pact === 'grove' ? 2 : 4) ? 'guard' : pact === 'mere' ? 'medic' : 'bow')
+    }
   }
   b.order = 1
   const rank = { guard: 0, bow: 1, medic: 2 }
@@ -42,7 +46,7 @@ export function deployHost(b: Battle, add: (kind: Unit) => void) {
       height: 92,
       progress: 0,
     })
-  const n = id === 'eclipse' ? 72 : 63
+  const n = g.grand ? 250 : id === 'eclipse' ? 72 : 63
   for (let i = 0; i < n; i++) {
     const heavy = id === 'pass' || (id === 'eclipse' && i % 2 === 0)
     const ranged = i >= 42
