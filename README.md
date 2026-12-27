@@ -4,13 +4,17 @@ The king saved the valley from a wildfire by ringing a bell. The price was one v
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
 
-**New in version 1.4** — Six new kingdoms join the map. Train ten new weapon classes, master four skill trees, breed warhorses and lead 300–500 soldiers in multi-stage sieges. Conquer or unite the realms and choose one of three endings.
+**Version 1.4 · The Age of Conquest** brings the atlas to 16 lands. Fight beside cavalry, break a castle gate under fire, and decide which of six rival courts gets a seat at your table.
+
+![Rowan leads cavalry toward two lines of infantry at the walls of Valdoria](docs/conquest-siege.webp)
+
+[Watch 22 seconds of gameplay](docs/conquest.mp4) · [Start the campaign](#the-age-of-conquest) · [Release notes](docs/CHANGELOG-v1.4.md) · [Performance report](docs/PERFORMANCE-v1.4.md)
 
 **New in version 1.3** — A king lends his brother an hour of sunlight. Seven centuries later, the dead are marching through it. Cross three new kingdoms, win their support and lead up to 72 troops against 72 imperial soldiers in **The Borrowed Sun**.
 
 ![Rowan and the royal armies battle for the three standards in Glassmere](docs/glassmere.webp)
 
-[Watch the new battles and animations](docs/borrowed-sun.mp4) · [Start the campaign](#the-borrowed-sun) · [Controls](#controls)
+[Watch The Borrowed Sun](docs/borrowed-sun.mp4) · [Play the earlier campaign](#the-borrowed-sun) · [Controls](#controls)
 
 Existing saves load automatically in the same browser at the same address. The Hollow Bell, The Star Roads and The False Oath remain playable.
 
@@ -33,6 +37,34 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 2. Gather timber and stone from the sparkling piles. Build the hearth lodge to shelter the refugees and open the road east. Rest by the fire to replenish resources.
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
+
+## The Age of Conquest
+
+Press **N** or tap **Conquest**. **Grand battle** puts you straight into a field engagement. For the story, build the lodge in Briar Glen and use **G** to travel through Crownstead. Pick Valdoria or Stormhaven on the lower rows of the atlas.
+
+1. Talk to the ruler, awaken three shrines, and defeat the guardian. Tap the quest to follow the current objective. A live contract takes priority until you turn it in or abandon it.
+2. Return to the ruler. An alliance brings higher starting loyalty. A siege lets you install a governor under your own banner. Either choice unlocks six regional soldiers and their recruitment.
+3. Open **Conquest → Story** for 26 milestones across the six courts and eight dungeons. The local boards carry 30 optional contracts. Finish a contract at the same board to earn influence, essence and gold.
+4. In Ashenmoor, investigate the general’s betrayal, silence the Choir and descend to the Abyssal Throne after settling all six courts. The final choice is permanent. A majority of alliances or conquests opens the corresponding ending. The sea pact is always available.
+
+| Kingdom | Guardian | Local dungeon | Regional unit |
+| --- | --- | --- | --- |
+| Valdoria | Gilded Colossus | Crimson Citadel | Lancer |
+| Drakenshold | Ignaroth | Dragonbone Caverns | Dragoon |
+| Frostgard | Fenrath | The Frozen Abyss | Huskarl |
+| Sylvaris | Queen Nythera | Temple of the Eternal Moon | Warden |
+| Ashenmoor | Hollow Titan | The Obsidian Labyrinth | Revenant |
+| Stormhaven | Tempest Sovereign | The Drowned Kingdom | Marine |
+
+![The Abyssal King unleashes a violet volley](docs/abyssal.webp)
+
+**Sieges.** Select a ram for strong manual strikes, a tower for cover, a trebuchet for automatic bombardment, or ladders to shorten the breach and bypass part of the guard. Use **E** beside both towers and then the gate. Keep your host alive while crossing the courtyard. Defeat the royal guard and hold the standard for four seconds. Scout the court before battle or earn Ivo’s trust for a chance to negotiate. Withdrawing ends the attempt. A reload restarts the current stage.
+
+**Command.** Your blue troops fight in three divisions. Tap the troop count to change individual orders. **T** cycles all three together. Rally near wounded soldiers and watch for the second wave after seven seconds. Local levies fill out the first ranks. Grand battles deploy 300–500 soldiers including reserves. The courtyard has a smaller force. Survivors and casualties reset after a battle, while recruitment, drills and army experience persist.
+
+**Governance.** Use the six court cards to set taxes, trade, scout, appoint governors, or strengthen garrisons. Dawn brings tribute and payroll. Increasing taxes costs loyalty. A threat gives you two days to intervene. A garrison plus ten points per fort level automatically holds at 35 or more. A lost kingdom can be reclaimed at court.
+
+**Combat.** Buy and train a horse at the stables. Gallop into a group with a lance, or switch to a bow and keep moving. The armory offers eight more weapon classes beyond the original three, four enchantments, and three equipment slots. Choose a specialization for its ultimate. Leveling grants two points for passive skills across all four trees.
 
 ## The Borrowed Sun
 
@@ -128,6 +160,12 @@ Build the market and barracks to unlock the keep. After defeating the Astral War
 | Interact | E | Select a character, resource or gate |
 | Attack | Hold Space | Select an enemy to pursue and attack |
 | Sword, axe, bow | 1, 2, 3 | Select a weapon on the belt |
+| Conquest | N | Conquest button |
+| Mount or dismount | H | Skills menu |
+| Heavy spin, leap, block | X, L, U | Skills menu |
+| Ultimate | O | Skills menu |
+| Trained weapons | 4–9, 0, minus | Armory |
+| Tactical zoom | Y | Troop count → Tactical view |
 | Dodge | Shift | Footprints button on touchscreens |
 | Parry | Z | Shield on the belt |
 | War council, field orders | C | Crossed swords or troop count |
@@ -155,11 +193,15 @@ The False Oath uses `src/campaign.ts` for progression and treaties, `src/battle.
 
 The Borrowed Sun adds `src/sun.ts` for the three royal quests and `src/host.ts` for battle formations, reinforcements and bombardment.
 
-Run `npm test` for the simulation suite, including the four campaigns, thirteen bosses, both charters, the army and treaties, district production, combat timing and save migration. With the dev server running on port 3000, run the browser checks in a second terminal.
+The Age of Conquest uses `src/army.ts` for troops and orders, `src/expedition.ts` for siege and dungeon progression, `src/conquest.ts` for state and government, `src/chronicles14.ts` for contracts, and `src/ageUi.ts` and `src/ageView.ts` for the interface and visuals.
+
+Run `npm test` for simulation coverage of all five campaigns, including save migration, battlefield commands, contracts, bosses, siege checkpoints, and endings. With the dev server running on port 3000, run the browser checks in a second terminal.
 
 ```sh
 npx playwright install chromium
 npm run e2e
+npm run e2e:conquest
+npm run benchmark
 ```
 
 Set `CHROME_PATH` to use an installed Chromium executable. To test another build, pass its URL to `npm run e2e -- <url>`. Playwright writes screenshots to `test-results/`.

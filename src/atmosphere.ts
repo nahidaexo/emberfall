@@ -1,5 +1,5 @@
 import type { View } from './render.ts'
-import { scale, spots, regionPoint, district, isCrown, crowns } from './world.ts'
+import { scale, spots, regionPoint, district, isKingdomZone, isCrown, crowns } from './world.ts'
 import { frontier, starOrder } from './realm.ts'
 
 type DrawList = [number, () => void][]
@@ -21,6 +21,13 @@ export function scenery(view: View, draws: DrawList) {
           Math.cos(t * speed + phase) < 0,
         ),
     ])
+  }
+  if (isKingdomZone(z)) {
+    walk(60, 638, 782, 65, 73, 0.46, 3)
+    walk(61, 901, 606, 76, 108, 0.32, 5)
+    walk(103, 468, 620, 63, 81, 0.28, 2)
+    if (g.s.conquest.kingdoms[z].status !== 'neutral')
+      for (let i = 0; i < 4; i++) walk(80, 701 + i * 38, 847, 73, 29, 0.41, 1)
   }
   if (isCrown(z)) {
     const i = crowns.indexOf(z)

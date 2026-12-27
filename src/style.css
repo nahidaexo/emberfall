@@ -1771,3 +1771,215 @@ dialog.wide header {
     padding: 9px 3px;
   }
 }
+
+/* The Age of Conquest */
+.age-tabs,
+.orders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.age-tabs {
+  border-bottom: 1px solid #715544;
+  margin-bottom: 14px;
+}
+.age-tabs button {
+  padding: 9px 10px;
+  color: #ebd9bd;
+  font: 700 17px var(--pixel);
+  border-bottom: 3px solid transparent;
+}
+.age-tabs button[aria-pressed='true'] {
+  color: #ffdc7d;
+  border-color: #ffbf5c;
+  background: #ffce7110;
+}
+.age-stat,
+.dispatch {
+  background: #16151da8;
+  color: #f3d492;
+  border: 1px solid #674936;
+  padding: 9px 12px;
+  font-size: 15px;
+  margin: 9px 0;
+  border-radius: 4px;
+}
+.dispatch {
+  font-size: 14px;
+  color: #d3c1b1;
+  margin: 4px 0;
+}
+.courts,
+.recruits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.courts button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 11px;
+  gap: 14px;
+  border-radius: 5px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid #96754e;
+  border-left: 4px solid var(--accent);
+  font: 700 22px var(--pixel);
+  color: #fff2d0;
+}
+.courts small {
+  display: block;
+  color: var(--accent);
+  margin-top: 4px;
+  text-transform: capitalize;
+  font: 600 14px 'IBM Plex Sans';
+}
+.medallion {
+  display: block;
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  background-size: 400% 400%;
+  filter: drop-shadow(1px 4px 3px #100d19);
+}
+.age article {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+}
+.age article .action {
+  flex: none;
+  max-width: 37%;
+  font-size: 16px;
+}
+.age article .medallion {
+  width: 48px;
+  height: 48px;
+}
+.age .recruits article {
+  margin: 0;
+}
+.age .orders .action {
+  display: block;
+  min-width: 135px;
+  text-transform: capitalize;
+  font-size: 16px;
+}
+.age .orders small {
+  display: block;
+  text-transform: none;
+  font: 500 13px 'IBM Plex Sans';
+  margin-top: 6px;
+}
+.age .orders .action:disabled {
+  opacity: 0.67;
+}
+.age p {
+  font-size: 15px;
+}
+#arts {
+  position: absolute;
+  bottom: calc(var(--edge) + var(--slot) + 24px);
+  left: var(--edge);
+  z-index: 3;
+}
+#arts button {
+  font: 700 15px var(--pixel);
+  padding: 6px 12px;
+  min-height: 32px;
+  justify-content: center;
+}
+#moves {
+  position: absolute;
+  bottom: 44px;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  width: 244px;
+}
+#moves button {
+  min-height: 40px;
+}
+#hud:has(#command:not([hidden])) ~ #message {
+  pointer-events: none;
+}
+@media (max-width: 670px) {
+  .recruits {
+    grid-template-columns: 1fr;
+  }
+  .age-tabs button {
+    padding: 5px 6px;
+    font-size: 15px;
+  }
+  .age article {
+    flex-wrap: wrap;
+    padding: 9px;
+  }
+  .age article .action {
+    max-width: 45%;
+    font-size: 14px;
+    padding: 6px;
+  }
+  .courts button {
+    flex-direction: column;
+    align-items: start;
+    padding: 7px;
+    gap: 4px;
+    font-size: 18px;
+  }
+  .courts .medallion {
+    width: 44px;
+    height: 44px;
+  }
+  .courts small {
+    font-size: 12px;
+  }
+  .age article strong {
+    font-size: 17px;
+  }
+  .age article p {
+    font-size: 13px;
+  }
+  #arts {
+    bottom: calc(var(--edge) + 135px);
+  }
+  #moves {
+    bottom: 40px;
+  }
+}
+@media (max-height: 500px) {
+  #arts {
+    bottom: calc(var(--edge) + 56px);
+  }
+  #moves {
+    bottom: 0;
+    left: 92px;
+    grid-template-columns: repeat(3, 1fr);
+    width: 315px;
+  }
+}
+
+#realmnav.expedition button:not([data-act='conquest']) {
+  display: none;
+}
+@media (max-width: 430px) and (min-height: 501px) {
+  #realmnav {
+    top: 145px;
+  }
+  #quest {
+    max-width: calc(100vw - 135px);
+  }
+  #hud:has(#command[hidden]) #quest {
+    max-width: calc(100vw - 24px);
+  }
+  #hud:has(#quest small) #realmnav {
+    top: 174px;
+  }
+  #moves {
+    max-width: 90vw;
+  }
+}

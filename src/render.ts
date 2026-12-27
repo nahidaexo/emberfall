@@ -80,7 +80,19 @@ const props = [
   [458, 906, 338, 275],
   [923, 833, 277, 383],
 ]
+import {
+  newArt,
+  ground,
+  landscape,
+  pose,
+  newEnemy,
+  hero,
+  battlefield,
+  volleys,
+  atmosphere,
+} from './ageView.ts'
 const sheets = {
+  ...newArt,
   ...animationSheets,
   redwall: new Image(),
   reach: new Image(),
@@ -143,10 +155,16 @@ export class View {
     return pt(x / this.zoom + this.left, y / this.zoom + this.top)
   }
   get size() {
+    if (this.g.grand) return this.g.grand.dungeon ? 1 : 2.1
     return this.g.battle?.grand ? highField : this.g.battle ? 1 : scale[this.g.s.zone]
   }
   get ground() {
     const active = this.g.s.war.active
+    if (this.g.grand)
+      return this.g.grand.run.mode === 'field'
+        ? (landscape(this.g.grand.run.zone) ?? sheets.stormhaven)
+        : ground(this.g.grand)
+    if (!active && landscape(this.g.s.zone)) return landscape(this.g.s.zone)!
     if (pitched(active)) return sheets[theater[active]]
     return active && active !== 'dawn' ? sheets[active] : sheets[this.g.s.zone]
   }
@@ -161,8 +179,15 @@ export class View {
     }
     this.zoom = Math.max(w / 1490, h / 1010, Math.min(w / 1310, h / 778), 0.67)
     if (this.g.battle?.grand) this.zoom = Math.max(w / 2510, h / 1680, Math.min(w / 2180, h / 1320), 0.51)
+    if (this.g.grand && !this.g.grand.dungeon) {
+      this.zoom = this.g.grand.zoom
+        ? Math.max(w / 3225, h / 2150)
+        : Math.max(w / 3110, h / 2090, Math.min(w / 1940, h / 1190), 0.55)
+    }
     this.vw = w / this.zoom
     this.vh = h / this.zoom
+    const focus = this.g.grand?.dungeon ? this.g.foes.find(isBoss) : undefined
+    const centerY = focus ? Math.min(p.y, (p.y + focus.y - 70) / 2) : p.y
     const shake = this.reduced || this.g.shake <= 0 ? 0 : 4
     this.left = clamp(
       p.x - this.vw * 0.5 + shake * Math.sin(this.g.time * 100),
@@ -170,7 +195,7 @@ export class View {
       1536 * this.size - this.vw,
     )
     this.top = clamp(
-      p.y - this.vh * 0.55 + shake * Math.cos(this.g.time * 133),
+      centerY - this.vh * 0.55 + shake * Math.cos(this.g.time * 133),
       0,
       1024 * this.size - this.vh,
     )
@@ -214,6 +239,16 @@ export class View {
     c.fillText(t, x, y)
   }
   sprite(n: number, x: number, y: number, h: number, flip = false, shadow = true) {
+    if (n === 136) {
+      this.sprite(43, x, y, h)
+      pose(this, 'riders', 8, x + 35, y + 9, 66, true)
+      return
+    }
+    if (n >= 120) {
+      if (shadow) this.oval(x, y, h * 0.39, Math.min(16, h * 0.12), '#110f2280')
+      pose(this, 'royals', n - 120, x, y, h, flip)
+      return
+    }
     const [source, frames, idx] =
       n >= 100
         ? ([sheets.envoys, envoys, n - 100] as const)
@@ -282,7 +317,7 @@ export class View {
     const hop = this.reduced ? 0 : moving ? Math.abs(pace) * 5 : Math.sin(t * 3) * 1.3
     const x = p.x,
       y = p.y
-    if (this.g.battle?.grand) {
+    if (this.g.battle?.grand || this.g.grand?.army) {
       this.light(x, y - 29, 88, '#ffdf836f')
       this.oval(x, y - 3, 46, 19, '#38202c', 7)
       this.oval(x, y - 3, 46, 19, '#fff6a0', 4)
@@ -311,6 +346,7 @@ export class View {
     }
     this.oval(x, y - 3, 32, 11, '#21132270')
     this.oval(x, y - 3, 34, 11, '#ffe59cb0', 2)
+    if (hero(this, left, frame, hop)) return
     if (heroAction(this, sheets.rowan, north)) return
     c.save()
     if ((invul > 0 && this.g.flash > 0 && Math.sin(t * 40) > 0.4) || dash > 0) c.globalAlpha = 0.57
@@ -430,7 +466,7 @@ export class View {
       this.sprite(info.art, f.x, f.y, info.h, false, false)
       if (f.kind === 'gatehouse' && !this.g.battle?.captured) this.light(f.x, f.y - 85, 125, '#61bfffb0')
       if (f.hp < f.max * 0.6) this.light(f.x, f.y - 20, 80, '#ff6b27ab')
-    } else actorPose(this, f, info.art, height, hop)
+    } else if (!newEnemy(this, f, height)) actorPose(this, f, info.art, height, hop)
     if (mass && f.hp === f.max) return
     if (isBoss(f)) {
       if (this.g.shielded) {
@@ -589,7 +625,7 @@ export class View {
     const size = this.size
     c.drawImage(this.ground, 0, 0, 1536 * size, 1024 * size)
     const night = clamp((Math.abs(g.hour - 12) - 5) / 2, 0, 1)
-    if (!g.battle && night > 0 && zone !== 'citadel') {
+    if (!g.grand && !g.battle && night > 0 && zone !== 'citadel') {
       c.fillStyle = `rgba(10,14,67,${night * (zone === 'camp' || zone === 'town' ? 0.55 : 0.29)})`
       c.fillRect(0, 0, 1536 * size, 1024 * size)
       this.light(g.p.x, g.p.y, 200, '#ffe49346')
@@ -601,9 +637,16 @@ export class View {
       this.oval(x, y, 4, 3, '#fff3bd')
     }
     for (const f of g.foes) if (this.inFrame(f, 600)) this.danger(f)
-    const draws: [number, () => void][] = [[g.p.y + (g.battle?.grand ? 36 : 0), () => this.player()]]
-    if (g.battle) field(this, draws)
-    else scenery(this, draws)
+    const draws: [number, () => void][] = [
+      // Keep Rowan visible in dense formations and behind tall siege engines.
+      [g.grand?.army ? Infinity : g.p.y + (g.battle?.grand ? 36 : 0), () => this.player()],
+    ]
+    if (g.grand) battlefield(this, draws)
+    else if (g.battle) field(this, draws)
+    else {
+      scenery(this, draws)
+      atmosphere(this, draws)
+    }
     if (!this.reduced)
       for (const e of g.effects) {
         if (e.kind === 'dash' && e.r === 20) {
@@ -677,13 +720,15 @@ export class View {
             }
             if (m.id === target) this.marker(x, y - h - 26, m.kind === 'speaker' || (n >= 10 && n < 18))
             else if (m.kind === 'letter') this.glint(x, y - h - 7, 6)
-            if (m.kind === 'route' && dist(g.p, m) < 340) this.text(x, y + 16, m.name, '#ffe8a9', 16)
+            if (m.kind === 'event' || (m.kind === 'route' && dist(g.p, m) < 340))
+              this.text(x, y + 16, m.name, '#ffe8a9', 16)
             if (over && dist(g.p, m) > 90 && !(m.kind === 'site' && n < 0))
               this.text(x, y - h - (m.id === target ? 58 : 15), m.name)
           },
         ])
     draws.sort(([a], [b]) => a - b).forEach(([, draw]) => draw())
-    if (g.battle) flights(this)
+    if (g.grand) volleys(this)
+    else if (g.battle) flights(this)
     else {
       if (size === 1) this.ambient()
       weather(this)
@@ -722,6 +767,12 @@ export class View {
     }
     const target = g.objective[2]
     const markers = g.markers
+    if (g.grand?.army)
+      for (const u of g.grand.army.men)
+        if (u.hp > 0 && u.id % 4 < 2) {
+          c.fillStyle = u.team ? '#ff8361' : '#6bcfff'
+          c.fillRect(u.x - 8, u.y - 8, 17, 17)
+        }
     if (g.battle) for (const u of g.battle.armyAlive) dot(u, '#80eaff', g.battle.grand ? 11 : mini ? 18 : 12)
     for (const f of g.foes) dot(f, '#ff5b49', g.battle?.grand ? 12 : mini ? 23 : 14)
     for (const m of markers) {

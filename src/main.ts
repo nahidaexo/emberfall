@@ -49,7 +49,8 @@ game.sound = (id) => {
   a.play().catch(() => {})
 }
 function syncAudio() {
-  if (ui.muted || game.page || game.s.zone === 'citadel' || game.battle || document.hidden) ambience.pause()
+  if (ui.muted || game.page || game.s.zone === 'citadel' || game.battle || game.grand || document.hidden)
+    ambience.pause()
   else if (game.started && ambience.paused) ambience.play().catch(() => {})
 }
 
@@ -74,6 +75,7 @@ function direction() {
 }
 function activate(id: string) {
   game.started = true
+  if (id !== 'arts') element('moves').hidden = true
   if (id === 'restart' && game.page === 'reset') {
     try {
       localStorage.removeItem(saveKey)
@@ -83,18 +85,23 @@ function activate(id: string) {
     location.reload()
     return
   }
-  if (id === 'order' || id === 'rally') game.battle?.command(id)
+  if (id === 'zoom' || id === 'order' || id === 'rally') {
+    if (game.grand) game.grand.command(id)
+    else if (id !== 'zoom') game.battle?.command(id)
+  } else if (id === 'block') game.block()
+  else if (id === 'jump') game.jump()
+  else if (id === 'council' && game.grand) game.open('conquest')
   else if (id === 'parry') game.parry()
   else if (id === 'interact') game.interact()
   else if (id === 'attack') game.attack()
   else if (id === 'dodge') {
     const [x, y] = direction()
     game.dodge(x, y)
-  }   else if (id === 'heavy') game.heavy()
+  } else if (id === 'heavy') game.heavy()
   else if (id === 'ultimate') game.ultimate()
   else if (id === 'mount') game.toggleMount()
   else if (id === 'conquest') game.open('conquest')
-  else if (id.startsWith('weapon')) game.weapon = Number(id.slice(6))
+  else if (id.startsWith('weapon')) game.equip(Number(id.slice(6)))
   else if (id === 'pulse') game.pulse()
   else ui.menu(id)
   if (game.page) clear()
@@ -116,6 +123,9 @@ const shortcuts: Record<string, string> = {
   '0': 'weapon9',
   '-': 'weapon10',
   h: 'mount',
+  y: 'zoom',
+  l: 'jump',
+  u: 'block',
   x: 'heavy',
   o: 'ultimate',
   n: 'conquest',

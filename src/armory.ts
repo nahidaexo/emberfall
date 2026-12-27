@@ -147,7 +147,7 @@ export const weaponList: WeaponDef[] = [
     shots: 1,
     spread: 0,
     status: 'storm',
-    special: 'Staggers everything. Finisher calls down lightning.',
+    special: 'Disrupts casting. A finisher sends out a shock ring.',
     desc: 'Slow, crushing blows that break guards and stun.',
     training: 34,
   },
@@ -198,7 +198,7 @@ export const weaponList: WeaponDef[] = [
     shots: 1,
     spread: 0,
     status: '',
-    special: 'Armour-piercing bolt with long range.',
+    special: 'Long-range bolt with high impact damage.',
     desc: 'One heavy bolt. It pierces the toughest hides.',
     training: 36,
   },
@@ -274,32 +274,175 @@ export type Equipment = {
 
 // One exclusive legendary drops from each new boss.
 export const equipment: Record<string, Equipment> = {
-  colossus: { id: 'colossus', name: 'Gilded Aegis', slot: 'armor', rarity: 'legendary', power: 4, hp: 40, crit: 0.03, desc: 'A golden breastplate that turns royal steel.', boss: 'The Gilded Colossus' },
-  ignaroth: { id: 'ignaroth', name: 'Heart of Cinders', slot: 'trinket', rarity: 'legendary', power: 7, hp: 20, crit: 0.05, desc: 'A dragon scale that never cools.', boss: 'Ignaroth, the Ancient Flame Dragon' },
-  fenrath: { id: 'fenrath', name: 'Winter’s Fang', slot: 'trinket', rarity: 'legendary', power: 6, hp: 35, crit: 0.04, desc: 'An icy fang from the Frost Beast.', boss: 'Fenrath, the Frost Beast' },
-  nythera: { id: 'nythera', name: 'Crown of Tides', slot: 'relic', rarity: 'legendary', power: 5, hp: 25, crit: 0.06, desc: 'A moonstone crown that sharpens every spell.', boss: 'Queen Nythera, the Moon Witch' },
-  hollow: { id: 'hollow', name: 'Titan’s Rib', slot: 'armor', rarity: 'legendary', power: 3, hp: 70, crit: 0, desc: 'A bone plate from the Hollow Titan.', boss: 'The Hollow Titan' },
-  tempest: { id: 'tempest', name: 'Stormheart', slot: 'trinket', rarity: 'legendary', power: 8, hp: 20, crit: 0.05, desc: 'Lightning sleeps inside this pearl.', boss: 'The Tempest Sovereign' },
-  varkos: { id: 'varkos', name: 'Bloodoath', slot: 'relic', rarity: 'legendary', power: 10, hp: 15, crit: 0.08, desc: 'A crimson blade that drinks the wounds it makes.', boss: 'Varkos, the Blood Emperor' },
-  rimewraith: { id: 'rimewraith', name: 'Frozen Halo', slot: 'trinket', rarity: 'legendary', power: 5, hp: 30, crit: 0.05, desc: 'A crown of ice from the Frozen Abyss.', boss: 'The Frostbound Regent' },
-  eyes: { id: 'eyes', name: 'Thousand-Eyed Mask', slot: 'trinket', rarity: 'legendary', power: 5, hp: 20, crit: 0.12, desc: 'It sees every opening.', boss: 'The Thousand-Eyed Guardian' },
-  oracle: { id: 'oracle', name: 'Moonwoven Robe', slot: 'armor', rarity: 'legendary', power: 4, hp: 45, crit: 0.04, desc: 'Woven from moonlight in the temple.', boss: 'The Moonbound Oracle' },
-  malachar: { id: 'malachar', name: 'Oathbreaker Plate', slot: 'armor', rarity: 'legendary', power: 5, hp: 55, crit: 0.03, desc: 'Armour of a general who forgot his king.', boss: 'Malachar, the Fallen General' },
-  choir: { id: 'choir', name: 'Hymn of Bones', slot: 'relic', rarity: 'legendary', power: 9, hp: 20, crit: 0.06, desc: 'The forgotten still sing through it.', boss: 'The Forgotten Choir' },
-  admiral: { id: 'admiral', name: 'Tidepiercer', slot: 'trinket', rarity: 'legendary', power: 8, hp: 20, crit: 0.07, desc: 'A compass that points at weak points.', boss: 'The Drowned Admiral' },
-  abyssal: { id: 'abyssal', name: 'Crown of the Deep', slot: 'relic', rarity: 'legendary', power: 12, hp: 50, crit: 0.1, desc: 'The ancient throne’s last gift.', boss: 'The Abyssal King' },
+  colossus: {
+    id: 'colossus',
+    name: 'Gilded Aegis',
+    slot: 'armor',
+    rarity: 'legendary',
+    power: 4,
+    hp: 40,
+    crit: 0.03,
+    desc: 'A golden breastplate that turns royal steel.',
+    boss: 'The Gilded Colossus',
+  },
+  ignaroth: {
+    id: 'ignaroth',
+    name: 'Heart of Cinders',
+    slot: 'trinket',
+    rarity: 'legendary',
+    power: 7,
+    hp: 20,
+    crit: 0.05,
+    desc: 'A dragon scale that never cools.',
+    boss: 'Ignaroth, the Ancient Flame Dragon',
+  },
+  fenrath: {
+    id: 'fenrath',
+    name: 'Winter’s Fang',
+    slot: 'trinket',
+    rarity: 'legendary',
+    power: 6,
+    hp: 35,
+    crit: 0.04,
+    desc: 'An icy fang from the Frost Beast.',
+    boss: 'Fenrath, the Frost Beast',
+  },
+  nythera: {
+    id: 'nythera',
+    name: 'Crown of Tides',
+    slot: 'relic',
+    rarity: 'legendary',
+    power: 5,
+    hp: 25,
+    crit: 0.06,
+    desc: 'A moonstone crown that sharpens every spell.',
+    boss: 'Queen Nythera, the Moon Witch',
+  },
+  hollow: {
+    id: 'hollow',
+    name: 'Titan’s Rib',
+    slot: 'armor',
+    rarity: 'legendary',
+    power: 3,
+    hp: 70,
+    crit: 0,
+    desc: 'A bone plate from the Hollow Titan.',
+    boss: 'The Hollow Titan',
+  },
+  tempest: {
+    id: 'tempest',
+    name: 'Stormheart',
+    slot: 'trinket',
+    rarity: 'legendary',
+    power: 8,
+    hp: 20,
+    crit: 0.05,
+    desc: 'Lightning sleeps inside this pearl.',
+    boss: 'The Tempest Sovereign',
+  },
+  varkos: {
+    id: 'varkos',
+    name: 'Bloodoath',
+    slot: 'relic',
+    rarity: 'legendary',
+    power: 10,
+    hp: 15,
+    crit: 0.08,
+    desc: 'A crimson blade that drinks the wounds it makes.',
+    boss: 'Varkos, the Blood Emperor',
+  },
+  rimewraith: {
+    id: 'rimewraith',
+    name: 'Frozen Halo',
+    slot: 'trinket',
+    rarity: 'legendary',
+    power: 5,
+    hp: 30,
+    crit: 0.05,
+    desc: 'A crown of ice from the Frozen Abyss.',
+    boss: 'The Frostbound Regent',
+  },
+  eyes: {
+    id: 'eyes',
+    name: 'Thousand-Eyed Mask',
+    slot: 'trinket',
+    rarity: 'legendary',
+    power: 5,
+    hp: 20,
+    crit: 0.12,
+    desc: 'It sees every opening.',
+    boss: 'The Thousand-Eyed Guardian',
+  },
+  oracle: {
+    id: 'oracle',
+    name: 'Moonwoven Robe',
+    slot: 'armor',
+    rarity: 'legendary',
+    power: 4,
+    hp: 45,
+    crit: 0.04,
+    desc: 'Woven from moonlight in the temple.',
+    boss: 'The Moonbound Oracle',
+  },
+  malachar: {
+    id: 'malachar',
+    name: 'Oathbreaker Plate',
+    slot: 'armor',
+    rarity: 'legendary',
+    power: 5,
+    hp: 55,
+    crit: 0.03,
+    desc: 'Armour of a general who forgot his king.',
+    boss: 'Malachar, the Fallen General',
+  },
+  choir: {
+    id: 'choir',
+    name: 'Hymn of Bones',
+    slot: 'relic',
+    rarity: 'legendary',
+    power: 9,
+    hp: 20,
+    crit: 0.06,
+    desc: 'The forgotten still sing through it.',
+    boss: 'The Forgotten Choir',
+  },
+  admiral: {
+    id: 'admiral',
+    name: 'Tidepiercer',
+    slot: 'trinket',
+    rarity: 'legendary',
+    power: 8,
+    hp: 20,
+    crit: 0.07,
+    desc: 'A compass that points at weak points.',
+    boss: 'The Drowned Admiral',
+  },
+  abyssal: {
+    id: 'abyssal',
+    name: 'Crown of the Deep',
+    slot: 'relic',
+    rarity: 'legendary',
+    power: 12,
+    hp: 50,
+    crit: 0.1,
+    desc: 'The ancient throne’s last gift.',
+    boss: 'The Abyssal King',
+  },
 }
 export const equipmentForBoss = (kind: string) => equipment[kind]
 
 // ── Skill trees ───────────────────────────────────────────────────────────────
 export type Spec = 'warrior' | 'ranger' | 'mage' | 'commander'
-export const specs: Record<Spec, { name: string; tagline: string; icon: number; ultimate: string; ultDesc: string }> = {
+export const specs: Record<
+  Spec,
+  { name: string; tagline: string; icon: number; ultimate: string; ultDesc: string }
+> = {
   warrior: {
     name: 'Warrior',
     tagline: 'Break the line. Stand in the storm.',
     icon: 0,
     ultimate: 'Crimson Whirl',
-    ultDesc: 'A huge spinning slash that staggers every nearby enemy.',
+    ultDesc: 'A spinning slash that staggers nearby enemies.',
   },
   ranger: {
     name: 'Ranger',
@@ -332,18 +475,102 @@ export type SkillNode = {
   cost: number
 }
 export const skillNodes: SkillNode[] = [
-  { id: 'w-cleave', spec: 'warrior', name: 'Iron Cleave', desc: '+12% damage with every weapon.', requires: '', cost: 1 },
-  { id: 'w-vitality', spec: 'warrior', name: 'Iron Hide', desc: '+35 maximum health.', requires: 'w-cleave', cost: 1 },
-  { id: 'w-execute', spec: 'warrior', name: 'Executioner', desc: 'Finishers deal +30% damage and crit more often.', requires: 'w-vitality', cost: 1 },
-  { id: 'r-volley', spec: 'ranger', name: 'Split Arrow', desc: 'Bows and crossbows fire one extra shot.', requires: '', cost: 1 },
-  { id: 'r-swift', spec: 'ranger', name: 'Windstep', desc: 'Dodging costs 35% less stamina.', requires: 'r-volley', cost: 1 },
-  { id: 'r-precision', spec: 'ranger', name: 'Deadeye', desc: '+12% critical chance. Critical hits deal double damage.', requires: 'r-swift', cost: 1 },
-  { id: 'm-ember', spec: 'mage', name: 'Kindled Soul', desc: 'Status effects are 50% stronger and last longer.', requires: '', cost: 1 },
-  { id: 'm-focus', spec: 'mage', name: 'Deep Focus', desc: 'Frost nova recharges 25% faster and costs less.', requires: 'm-ember', cost: 1 },
-  { id: 'm-aegis', spec: 'mage', name: 'Spell Aegis', desc: 'Take 15% less damage from every attack.', requires: 'm-focus', cost: 1 },
-  { id: 'c-banner', spec: 'commander', name: 'Golden Banner', desc: 'Your host deals 15% more damage.', requires: '', cost: 1 },
-  { id: 'c-logistics', spec: 'commander', name: 'Logistics', desc: 'Host capacity +40 and kingdom taxes +20%.', requires: 'c-banner', cost: 1 },
-  { id: 'c-veteran', spec: 'commander', name: 'Veterans', desc: 'Your soldiers have 20% more health.', requires: 'c-logistics', cost: 1 },
+  {
+    id: 'w-cleave',
+    spec: 'warrior',
+    name: 'Iron Cleave',
+    desc: '+5 power with every weapon.',
+    requires: '',
+    cost: 1,
+  },
+  {
+    id: 'w-vitality',
+    spec: 'warrior',
+    name: 'Iron Hide',
+    desc: '+35 maximum health.',
+    requires: 'w-cleave',
+    cost: 1,
+  },
+  {
+    id: 'w-execute',
+    spec: 'warrior',
+    name: 'Executioner',
+    desc: 'Finishers deal +30% damage and crit more often.',
+    requires: 'w-vitality',
+    cost: 1,
+  },
+  {
+    id: 'r-volley',
+    spec: 'ranger',
+    name: 'Split Arrow',
+    desc: 'Bows and crossbows fire one extra shot.',
+    requires: '',
+    cost: 1,
+  },
+  {
+    id: 'r-swift',
+    spec: 'ranger',
+    name: 'Windstep',
+    desc: 'Dodging costs 35% less stamina.',
+    requires: 'r-volley',
+    cost: 1,
+  },
+  {
+    id: 'r-precision',
+    spec: 'ranger',
+    name: 'Deadeye',
+    desc: '+12% critical chance. Critical hits deal double damage.',
+    requires: 'r-swift',
+    cost: 1,
+  },
+  {
+    id: 'm-ember',
+    spec: 'mage',
+    name: 'Kindled Soul',
+    desc: 'Status effects are 50% stronger and last longer.',
+    requires: '',
+    cost: 1,
+  },
+  {
+    id: 'm-focus',
+    spec: 'mage',
+    name: 'Deep Focus',
+    desc: 'Frost nova recharges 25% faster and costs less.',
+    requires: 'm-ember',
+    cost: 1,
+  },
+  {
+    id: 'm-aegis',
+    spec: 'mage',
+    name: 'Spell Aegis',
+    desc: 'Take 15% less damage from every attack.',
+    requires: 'm-focus',
+    cost: 1,
+  },
+  {
+    id: 'c-banner',
+    spec: 'commander',
+    name: 'Golden Banner',
+    desc: 'Your host deals 15% more damage.',
+    requires: '',
+    cost: 1,
+  },
+  {
+    id: 'c-logistics',
+    spec: 'commander',
+    name: 'Logistics',
+    desc: 'Host capacity +40 and kingdom taxes +20%.',
+    requires: 'c-banner',
+    cost: 1,
+  },
+  {
+    id: 'c-veteran',
+    spec: 'commander',
+    name: 'Veterans',
+    desc: 'Your soldiers have 20% more health.',
+    requires: 'c-logistics',
+    cost: 1,
+  },
 ]
 export const skillById = (id: string) => skillNodes.find((n) => n.id === id)
 export type Skills = { spec: '' | Spec; nodes: string[] }
@@ -473,7 +700,7 @@ export const horseList: HorseDef[] = [
   {
     id: 'royal',
     name: 'Royal warhorse',
-    desc: 'A armoured white steed of the old kings. Unmatched in every measure.',
+    desc: 'An armoured white steed of the old kings. Unmatched in every measure.',
     speed: 385,
     sprint: 605,
     charge: 1.9,
@@ -490,7 +717,14 @@ export const horseUpgradeCost = (level: number): Cost => ({
   wood: 4 + level * 2,
   stone: 3 + level * 2,
 })
-export type HorseState = { owned: boolean; breed: HorseId; level: number; active: boolean; name: string; wins: number }
+export type HorseState = {
+  owned: boolean
+  breed: HorseId
+  level: number
+  active: boolean
+  name: string
+  wins: number
+}
 export function newHorse(): HorseState {
   return { owned: false, breed: 'palfrey', level: 0, active: false, name: 'Ash', wins: 0 }
 }
@@ -522,8 +756,10 @@ export function breedLocked(s: Save, id: HorseId) {
   if (!req) return false
   if (req.startsWith('ally-')) return !s.flags.includes(req)
   if (req === 'resolved-3')
-    return ['valdoria', 'drakenshold', 'frostgard', 'sylvaris', 'ashenmoor', 'stormhaven'].filter((z) =>
-      s.flags.some((f) => f === 'ally-' + z || f === 'conquer-' + z),
-    ).length < 3
+    return (
+      ['valdoria', 'drakenshold', 'frostgard', 'sylvaris', 'ashenmoor', 'stormhaven'].filter((z) =>
+        s.flags.some((f) => f === 'ally-' + z || f === 'conquer-' + z),
+      ).length < 3
+    )
   return false
 }

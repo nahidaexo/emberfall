@@ -111,10 +111,10 @@ export function dawn(g: Game) {
     days = g.dawnDay - s.realm.lastDawn
   if (days <= 0) return
   s.realm.lastDawn = g.dawnDay
-  s.collected = s.collected.filter((id) => id.endsWith('Chest'))
+  s.collected = s.collected.filter((id) => id.endsWith('Chest') || id.endsWith('Cache'))
   const gain = yields(s)
   for (const key of items) s.bag[key] += days * gain[key]
-  conquestDawn(g)
+  conquestDawn(g, days)
   if (Object.values(gain).some(Boolean)) g.tell('Dawn · Crownstead delivered supplies')
 }
 export function locked(g: Game, z: Zone) {

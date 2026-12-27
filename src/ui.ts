@@ -36,7 +36,9 @@ import {
 import { audience, chronicles } from './chronicle.ts'
 import { district, spots, relations, type Zone, type Item } from './world.ts'
 import { isBoss } from './encounters.ts'
-import { conquestAction } from './conquest.ts'
+import { agePage, ageAction, agePanel, medallion } from './ageUi.ts'
+import { isKingdomZone, kingdomZones } from './world.ts'
+import { weapon } from './armory.ts'
 import { beasts, Game, type Page } from './game.ts'
 import { areas, buildings, plans, items, labels, itemArt, clamp, type Cost, type Building } from './world.ts'
 import { View } from './render.ts'
@@ -56,11 +58,13 @@ const picture = (sheet: 'kingdom' | 'people', i: number) => {
   return `<i class="illustration ${sheet}" style="--cols:${cols};--ix:${i % cols};--iy:${Math.floor(i / cols)}"></i>`
 }
 const portrait = (n: number) =>
-  n >= 100
-    ? `<i class="marshal" style="background-image:url('${asset('/art/envoys.webp')}');background-position:${((n - 100) * 100) / 3}% 0"></i>`
-    : n >= 50
-      ? picture('people', n - 50)
-      : `<i class="portrait p${n}"></i>`
+  n >= 120
+    ? medallion('royals', n - 120)
+    : n >= 100
+      ? `<i class="marshal" style="background-image:url('${asset('/art/envoys.webp')}');background-position:${((n - 100) * 100) / 3}% 0"></i>`
+      : n >= 50
+        ? picture('people', n - 50)
+        : `<i class="portrait p${n}"></i>`
 function slots(entries: [string, string, string, number][]) {
   return entries
     .map(([id, name, k, n]) =>
@@ -72,7 +76,11 @@ const instruction = `<div class="keylist">
  <span>Move</span><b>WASD · arrows · click</b>
  <span>Talk, gather, travel</span><b>E · click object</b>
  <span>Attack</span><b>Hold Space · click enemy</b>
- <span>Change weapon</span><b>1 · 2 · 3</b>
+ <span>Weapons</span><b>1–9 · 0 · minus</b>
+ <span>Conquest / mount</span><b>N / H</b>
+ <span>Heavy / ultimate</span><b>X / O</b>
+ <span>Block / leap</span><b>U / L</b>
+ <span>Tactical view</span><b>Y</b>
  <span>Dodge / sprint</span><b>Shift / hold R</b>
  <span>Frost nova / tonic</span><b>Q / F</b>
  <span>Parry / War council</span><b>Z / C</b>
@@ -116,6 +124,17 @@ export class UI {
       ${button('pause', 'Pause [Esc]', icon(Pause, 23), 'frame square')}
     </div>
     <div id="realmnav">${button('council', 'War council [C]', icon(Swords, 22) + '<span>War council</span>', 'frame')}${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}${button('conquest', 'Conquest [N]', art(7, 31) + '<span>Conquest</span>', 'frame')}</div>
+    <div id="arts"><button data-act="arts" class="frame" id="art-toggle">Skills</button><div hidden id="moves">${[
+      ['heavy', 'Spin · X'],
+      ['jump', 'Leap · L'],
+      ['block', 'Block · U'],
+      ['ultimate', 'Ultimate · O'],
+      ['mount', 'Mount · H'],
+      ['armory', 'Armory'],
+      ['conquest', 'Orders'],
+    ]
+      .map(([id, label]) => button(id, label, label, 'frame'))
+      .join('')}</div></div>
     <div id="command" hidden>
       ${button('council', 'Field orders [C]', icon(Users, 19) + '<b id="army-total"></b>', 'frame')}
       ${button('order', 'Cycle orders [T]', icon(Flag, 18) + '<b id="stance"></b>', 'frame')}
@@ -177,6 +196,12 @@ export class UI {
     const boss = g.foes.find(isBoss)
     const b = g.battle
     const stamp = [
+      g.grand?.title,
+      g.grand?.army?.count.join(),
+      Math.ceil(g.grand?.army?.rallyCd ?? 0),
+      s.conquest.command.join(),
+      g.mounted,
+      Math.ceil(g.ultCd),
       b?.id,
       b?.order,
       b?.armyAlive.length,
@@ -199,6 +224,7 @@ export class UI {
       g.has('south'),
       g.has('eastSeal'),
       Math.ceil(g.pulseCd),
+      s.conquest.threat,
       g.notice,
       g.noticeTime > 0,
     ].join('|')
@@ -208,9 +234,23 @@ export class UI {
     }
     if (stamp === this.lastStamp) return
     this.lastStamp = stamp
-    element('realmnav').hidden = !!b
-    element('command').hidden = !b
-    element('resources').hidden = !!b
+    const army = g.grand?.army
+    element('realmnav').hidden = !!b || !!army
+    element('realmnav').classList.toggle('expedition', !!g.grand)
+    element('command').hidden = !b && !army
+    element('resources').hidden = !!b || !!army
+    element('art-toggle').innerText = g.weapon >= 3 ? weapon(g.weapon).className + ' +' : 'Skills +'
+    const mount = element('moves').querySelector('button[data-act=mount]')!
+    mount.textContent = g.mounted ? 'Dismount · H' : 'Mount · H'
+    element('moves').querySelector('button[data-act=ultimate]')!.textContent =
+      g.ultCd > 0 ? 'Ultimate ' + Math.ceil(g.ultCd) + 's' : 'Ultimate · O'
+    if (army) {
+      element('army-total').textContent = army.count.join(' / ')
+      element('stance').textContent = s.conquest.command.every((o) => o === s.conquest.command[0])
+        ? s.conquest.command[0]
+        : 'Split'
+      element('rally-label').textContent = army.rallyCd > 0 ? Math.ceil(army.rallyCd) + 's' : 'Rally'
+    }
     if (b) {
       element('army-total').textContent = b.armyAlive.length + '/' + b.army.length
       element('stance').textContent = b.orderLabel
@@ -220,7 +260,7 @@ export class UI {
     element('boss').hidden = !boss
     if (boss)
       element('boss').innerHTML =
-        `<strong>${beasts[boss.kind].name}</strong><span>${Math.ceil((100 * boss.hp) / boss.max)}%</span><div class="meter health"><i style="width:${(boss.hp / boss.max) * 100}%"></i></div>`
+        `<strong>${boss.id === 'ruler' ? g.grand?.goal[1].replace(/^Defeat /, '') : beasts[boss.kind].name}</strong><span>${Math.ceil((100 * boss.hp) / boss.max)}%</span><div class="meter health"><i style="width:${(boss.hp / boss.max) * 100}%"></i></div>`
 
     element('lv').textContent = 'Lv. ' + g.level
     element('life').style.width = (s.hp / g.maxHp) * 100 + '%'
@@ -231,12 +271,16 @@ export class UI {
     for (const id of ['wood', 'stone', 'gold'] as const) element(id).textContent = String(s.bag[id])
     const q = element('quest')
     let details = ''
-    if (g.has('bram') && !g.has('lodge'))
+    if (!g.grand && g.has('bram') && !g.has('lodge'))
       details = `<small>${art(4, 23)} ${s.bag.wood}/6 ${art(5, 23)} ${s.bag.stone}/4</small>`
+    if (s.conquest.threat && !g.grand && !g.battle)
+      details =
+        '<small>⚔ ' + areas[s.conquest.threat] + ' · Defend by dawn ' + s.conquest.deadline + ' [N]</small>'
     q.innerHTML = `<strong><i></i>${goal[0]}</strong><span>${goal[1]} ${icon(ChevronRight, 15)}</span>${details}`
     element('clock').innerHTML =
       `${icon(g.hour > 18 || g.hour < 6 ? Moon : Sun, 21)} Day ${g.day} <i></i> ${pad(Math.floor(g.hour))}:${pad(Math.floor(s.minutes % 60))}`
     element('region').textContent = g.location
+    if (army) element('clock').textContent = 'Morale ' + Math.round(army.morale[0]) + '%'
     if (b)
       element('clock').textContent =
         b.grand && !b.bossPhase
@@ -299,7 +343,8 @@ export class UI {
     if (page !== 'atlas') this.selection = undefined
     d.classList.toggle(
       'wide',
-      page === 'atlas' ||
+      agePage(page) ||
+        page === 'atlas' ||
         page === 'kingdom' ||
         (page === 'council' && !g.battle && s.zone === 'town' && g.has('muster')),
     )
@@ -319,6 +364,10 @@ export class UI {
     const go = (name = 'Continue', id = 'back') => action(id, name)
     const quote = (t: string) => `<p class="quote">“${t}”</p>`
     const supplies = `<div class="supplies">${items.map((k) => `<div>${art(itemArt[k], 42)}<b>${s.bag[k]}</b><small>${labels[k]}</small></div>`).join('')}</div>`
+    if (agePage(page)) {
+      agePanel(g, show, action)
+      return
+    }
     switch (page) {
       case 'council':
       case 'victory':
@@ -333,7 +382,7 @@ export class UI {
         const zones = Object.keys(areas) as Zone[]
         const routes = relations[s.zone].map((z) => areas[z]).join(' · ')
         const pins = zones
-          .filter((z) => !isCrown(z))
+          .filter((z) => !isCrown(z) && !isKingdomZone(z))
           .map((z) => {
             const [x, y] = chart[z]
             const state =
@@ -341,7 +390,7 @@ export class UI {
             return `<button style="left:${x}%;top:${y}%" class="pin ${state} ${selected === z ? 'picked' : ''}" aria-pressed="${selected === z}" data-act="pin-${z}"><i></i>${areas[z]}</button>`
           })
           .join('')
-        const kingdoms = `<div class="royalroads">${crowns.map((z) => `<button class="pin road ${selected === z ? 'picked' : ''} ${z === s.zone ? 'here' : g.has('pact-' + z) ? 'visited' : ''}" data-act="pin-${z}" aria-pressed="${z === selected}"><img alt="" src="${asset('/art/' + z + '.webp')}"><span><i></i>${areas[z]}</span></button>`).join('')}</div>`
+        const kingdoms = `<div class="royalroads">${[...crowns, ...kingdomZones].map((z) => `<button class="pin road ${selected === z ? 'picked' : ''} ${z === s.zone ? 'here' : g.has('pact-' + z) ? 'visited' : ''}" data-act="pin-${z}" aria-pressed="${z === selected}"><img alt="" src="${asset('/art/' + z + '.webp')}"><span><i></i>${areas[z]}</span></button>`).join('')}</div>`
         show(
           'World atlas',
           `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas2.webp')}">${pins}</div>${kingdoms}
@@ -733,21 +782,6 @@ export class UI {
           'New game',
         )
         break
-      case 'conquest':
-        show('Conquest', '<p>Manage kingdoms, host armies and formations.</p>' + action('gov', 'Govern') + action('tax', 'Tax') + action('envoy', 'Envoy') + action('fort', 'Fortify') + action('scout', 'Scout') + action('battle-grand', 'Start grand battle (300-500)'), go('Close'), 'The Age of Conquest')
-        break
-      case 'contracts':
-        show('Contracts', '<p>Side contracts and dungeon entrances.</p>' + action('accept', 'Accept') + action('claim', 'Claim') + action('abandon', 'Abandon'), go('Close'), 'Contracts')
-        break
-      case 'stable':
-        show('Stables', '<p>Buy and train horses for cavalry.</p>' + action('stable-buy-palfrey', 'Buy palfrey') + action('stable-train', 'Train'), go('Close'), 'Stables')
-        break
-      case 'armory':
-        show('Armory', '<p>Train weapons, enchant and wear equipment.</p>' + action('armory-train-greatsword', 'Train greatsword'), go('Close'), 'Armory')
-        break
-      case 'skills':
-        show('Skills', '<p>Choose a specialization and learn nodes.</p>' + action('skill-spec-warrior', 'Warrior') + action('skill-learn-w-cleave', 'Learn'), go('Close'), 'Skills')
-        break
       case 'controls':
         show(
           'Settings & controls',
@@ -766,23 +800,63 @@ export class UI {
       this.back()
       return
     }
-    if (id.startsWith('pin-')) {
+    const scroll = this.dialog.scrollTop,
+      page = g.page
+    if (id === 'arts') {
+      element('moves').hidden = !element('moves').hidden
+      return
+    }
+    if (id.startsWith('ac-')) ageAction(g, id)
+    else if (id.startsWith('pin-')) {
       this.selection = id.slice(4) as Zone
       g.open('atlas')
-    } else if (['atlas', 'kingdom', 'roads', 'sun', 'market', 'fire', 'conquest', 'contracts', 'stable', 'armory', 'skills', 'conquestEnding'].includes(id)) g.open(id as Page)
+    } else if (
+      [
+        'atlas',
+        'kingdom',
+        'roads',
+        'sun',
+        'market',
+        'fire',
+        'host',
+        'chronicles',
+        'conquest',
+        'contracts',
+        'stable',
+        'armory',
+        'skills',
+        'conquestEnding',
+      ].includes(id)
+    )
+      g.open(id as Page)
     else if (id === 'track') g.track()
     else if (id.startsWith('build-')) g.build(id.slice(6) as Building)
     else if (id === 'brew' || id === 'forge') g.craft(id)
     else if (id === 'drink') g.drink()
-    else if (['journal', 'pause', 'controls', 'build', 'pack', 'map', 'reset', 'conquest', 'contracts', 'stable', 'armory', 'skills'].includes(id))
+    else if (
+      [
+        'journal',
+        'pause',
+        'controls',
+        'build',
+        'pack',
+        'map',
+        'reset',
+        'conquest',
+        'contracts',
+        'stable',
+        'armory',
+        'skills',
+      ].includes(id)
+    )
       g.open(id as Page)
     else if (id === 'motion') this.view.reduced = !this.view.reduced
-    else if (g.page === 'conquest') conquestAction(g, id)
     else if (id === 'audio') this.muted = !this.muted
     else if (id === 'council' || ['brief', 'council', 'recruit', 'victory', 'routed'].includes(g.page ?? ''))
       warAction(g, id)
     else if (['story', 'atlas', 'market', 'kingdom'].includes(g.page ?? '')) regionalAction(g, id)
     else g.choose(id)
     this.panel()
+    if (page === g.page && agePage(page)) this.dialog.scrollTop = scroll
   }
 }

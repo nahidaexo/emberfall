@@ -8,6 +8,8 @@
     "dev": "vite",
     "preview": "vite preview",
     "e2e": "node tests/browser.mjs",
+    "e2e:conquest": "node tests/conquest-browser.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
     "offline": "npm run build && node scripts/offline.mjs"
   },
   "type": "module",

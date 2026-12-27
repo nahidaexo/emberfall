@@ -24,9 +24,28 @@ import { founding, validRealm, dawn, visible, frontier, frontierGoal, type Realm
 import { creatures, expedition, populateLands, isBoss, isNew, tickLands, threatens } from './encounters.ts'
 import { royalAction } from './sun.ts'
 import { Battle } from './battle.ts'
-import { type War, type Mission, fortification, missionsData, newWar, onField, standard, validWar } from './campaign.ts'
-import { newConquest, validConquest, type Conquest, shrineAction, dungeonAction, summonDungeonBoss, populateKingdom, onKingdomKill } from './conquest.ts'
-import { bonus, weapon, horseStats } from './armory.ts'
+import {
+  type War,
+  type Mission,
+  fortification,
+  missionsData,
+  newWar,
+  onField,
+  standard,
+  validWar,
+} from './campaign.ts'
+import {
+  newConquest,
+  validConquest,
+  type Conquest,
+  shrineAction,
+  dungeonAction,
+  populateKingdom,
+  onKingdomKill,
+} from './conquest.ts'
+import { Expedition } from './expedition.ts'
+import { jobAction, contractSpots, contractTarget, nextStory } from './chronicles14.ts'
+import { bonus, weapon, horseStats, weaponUnlocked, type Element } from './armory.ts'
 export type Page =
   | 'council'
   | 'brief'
@@ -56,6 +75,9 @@ export type Page =
   | 'travel'
   | 'survival'
   | 'controls'
+  | 'province'
+  | 'host'
+  | 'chronicles'
   | 'conquest'
   | 'contracts'
   | 'stable'
@@ -90,6 +112,9 @@ export type Enemy = Point & {
   active: boolean
   origin?: Point
   look?: number
+  status?: Element
+  ticks?: number
+  nextTick?: number
 }
 export type Effect = Point & {
   kind: 'text' | 'ring' | 'arc' | 'burst' | 'dash' | 'step'
@@ -100,7 +125,14 @@ export type Effect = Point & {
   r: number
   label: string
 }
-type Shot = Point & { color?: string; angle: number; ttl: number; hostile: boolean; dmg: number }
+type Shot = Point & {
+  weapon?: number
+  color?: string
+  angle: number
+  ttl: number
+  hostile: boolean
+  dmg: number
+}
 export type Save = {
   war: War
   realm: Realm
@@ -180,9 +212,16 @@ export function readSave(raw: string | null): Save | null {
     s.realm ??= founding(Math.max(1, Math.floor((s.minutes - 360) / 1440) + 1))
     s.war ??= newWar()
     s.conquest ??= newConquest()
-    if (!validRealm(s.realm) || !validWar(s) || !validConquest(s.conquest)) return null
+    if (
+      !validRealm(s.realm) ||
+      !validWar(s) ||
+      !validConquest(s.conquest) ||
+      (s.conquest.run && (s.war.active || s.wave))
+    )
+      return null
     const level = 1 + Math.floor(s.xp / 100)
     const maxHp =
+      bonus(s).hp +
       (s.flags.includes('won-eclipse') ? 30 : 0) +
       s.realm.ranks.castle * 25 +
       100 +
@@ -204,7 +243,22 @@ export function readSave(raw: string | null): Save | null {
 
 export class Game {
   battle?: Battle
-  grand?: any
+  grand?: Expedition
+  guard = 0
+  leap = 0
+  strikeCd = 0
+  get guarding() {
+    return this.guard > 0
+  }
+  equip(n: number) {
+    if (!weaponUnlocked(this.s, n)) {
+      this.open('armory')
+      return
+    }
+    this.weapon = this.s.conquest.activeWeapon = n
+    this.stroke = undefined
+    this.tell(weapon(n).name)
+  }
   mounted = false
   charge = 0
   charging = false
@@ -215,7 +269,7 @@ export class Game {
   parryCd = 0
   parryTime = 0
   get location() {
-    return this.battle ? missionsData[this.battle.id].name : areas[this.s.zone]
+    return this.grand?.title ?? (this.battle ? missionsData[this.battle.id].name : areas[this.s.zone])
   }
   speaker = ''
   s: Save
@@ -254,6 +308,8 @@ export class Game {
   changed: () => void = () => {}
   constructor(save: Save = newGame()) {
     this.s = save
+    this.mounted = save.conquest.horse.owned && save.conquest.horse.active
+    if (weaponUnlocked(save, save.conquest.activeWeapon)) this.weapon = save.conquest.activeWeapon
     this.sunCouncil = save.flags.some((k) => k.startsWith('pact-'))
     if (!save.realm.visited.includes(save.zone)) save.realm.visited.push(save.zone)
     this.placePet()
@@ -297,6 +353,7 @@ export class Game {
       this.s.realm.ranks.barracks * 4 +
       (this.s.realm.order === 'vanguard' ? 7 : 0) +
       19 +
+      (this.s.conquest.friends[0] >= 4 ? 5 : 0) +
       (this.level - 1) * 3 +
       this.s.gear * 7 +
       (this.s.boon === 'flame' ? 7 : 0) +
@@ -321,10 +378,11 @@ export class Game {
       : 'Sparks · Each kill restores 9 health.'
   }
   get dodgeCost() {
-    return this.has('tower') ? 10 : 20
+    return (this.has('tower') ? 10 : 20) * bonus(this.s).dodge
   }
   has = (id: string) => this.s.flags.includes(id) || this.s.built.includes(id as Building)
   can = (p: Point) => {
+    if (this.grand) return this.grand.can(p)
     if (this.s.war.active) return onField(this.s.war.active, p)
     if (!walkable(this.s.zone, this.s.built, p)) return false
     if (this.s.zone === 'town') {
@@ -342,8 +400,10 @@ export class Game {
     return true
   }
   get markers(): Spot[] {
+    if (this.grand) return this.grand.markers
     if (this.battle) return this.battle.markers
     return spots[this.s.zone]
+      .concat(contractSpots(this))
       .filter((m) => {
         if (this.s.collected.includes(m.id) || !visible(this, m.id, m.kind)) return false
         if (m.kind === 'fox') return !this.has('pip')
@@ -358,7 +418,9 @@ export class Game {
       )
   }
   get objective(): string[] {
+    if (this.grand) return this.grand.goal
     if (this.battle) return this.battle.goal
+    if (isKingdomZone(this.s.zone)) return contractTarget(this) ?? nextStory(this)!
     const c = this.s.zone === 'camp',
       w = this.s.zone === 'woods'
     if (this.s.wave) return ['Trial ' + this.s.wave, 'Survive the onslaught', '']
@@ -418,9 +480,30 @@ export class Game {
     if (
       this.battle &&
       page &&
-      ['atlas', 'build', 'kingdom', 'journal', 'recruit', 'fire', 'market', 'roads', 'sun', 'conquest', 'contracts', 'stable', 'armory', 'skills'].includes(page)
+      [
+        'atlas',
+        'build',
+        'kingdom',
+        'journal',
+        'recruit',
+        'fire',
+        'market',
+        'roads',
+        'sun',
+        'conquest',
+        'contracts',
+        'stable',
+        'armory',
+        'skills',
+      ].includes(page)
     )
       page = 'council'
+    if (
+      this.grand &&
+      page &&
+      !['pause', 'map', 'controls', 'fallen', 'reset', 'armory', 'skills', 'conquest'].includes(page)
+    )
+      page = 'conquest'
     this.page = page
     this.stop()
     this.moving = false
@@ -595,10 +678,7 @@ export class Game {
       this.open('conquest')
       return
     }
-    if (id.startsWith('board-')) {
-      this.open('contracts')
-      return
-    }
+
     this.open(null)
     const target = this.markers.find((s) => s.id === id) || this.foes.find((f) => f.id === id)
     if (target) this.walkTo(target, id)
@@ -690,11 +770,11 @@ export class Game {
       case 'dungeon':
         dungeonAction(this, m.id)
         break
-      case 'altar':
-        if (m.id.startsWith('room-')) {
-          const bossId = m.id.replace('room-', '').replace(/-\d$/, '')
-          summonDungeonBoss(this, 'dg-' + bossId)
-        }
+      case 'event':
+        this.grand?.interact(m)
+        break
+      case 'errand':
+        jobAction(this, m.id)
         break
       case 'stable':
         this.open('stable')
@@ -796,11 +876,12 @@ export class Game {
   travel(zone: Zone) {
     const s = this.s
     this.stroke = undefined
+    this.leap = this.guard = this.charge = 0
     this.caravan = undefined
     this.battle = undefined
     this.grand = undefined
-    if (this.s.conquest) this.s.conquest.grand = undefined
-    this.mounted = false
+    s.conquest.run = undefined
+    this.mounted = s.conquest.horse.owned && s.conquest.horse.active
     s.war.active = ''
     s.war.stage = 0
     this.parryTime = this.parryCd = 0
@@ -849,6 +930,10 @@ export class Game {
   }
   populate() {
     this.foes = []
+    if (this.s.conquest.run) {
+      this.grand = new Expedition(this)
+      return
+    }
     if (this.s.war.active) {
       this.battle = new Battle(this, this.s.war.active)
       this.placePet()
@@ -899,18 +984,21 @@ export class Game {
       } else if (this.has('aster') && !this.has('king')) this.spawn('king', 'king', 768, 380)
     }
   }
-  attack(target = this.nearest(this.foes, 470)) {
+  attack(target = this.nearest(this.foes, Math.max(470, weapon(this.weapon).range))) {
     if (this.attackCd > 0 || this.dash > 0) return
     const w = weapon(this.weapon)
     const ranged = w.style === 'ranged' || w.style === 'magic'
-    const a = target ? dir(this.p, target) : this.face
+    const aim = target ?? this.grand?.army?.near(this.p, 1, w.range + 40)
+    const a = aim ? dir(this.p, aim) : this.face
     this.face = a
     this.combo = this.comboTimer > 0 ? (this.combo % 3) + 1 : 1
     this.comboTimer = 1.13
     const finisher = this.combo === 3 || this.counter > 0
     this.counter = 0
-    const mult = finisher ? 1.65 : 1
-    const dmg = Math.round(this.damage * w.damage * (this.mounted && this.weapon === 10 ? 1 + this.charge * 0.8 : 1) * mult)
+    const mult = finisher ? (this.s.conquest.skills.nodes.includes('w-execute') ? 2.14 : 1.65) : 1
+    const dmg = Math.round(
+      this.damage * w.damage * (this.mounted && this.weapon === 10 ? 1 + this.charge * 0.8 : 1) * mult,
+    )
     this.stroke = {
       start: this.time,
       angle: a,
@@ -923,15 +1011,27 @@ export class Game {
     if (ranged) {
       const shots = w.shots + (finisher ? 2 : 0) + (bonus(this.s).extraShot || 0)
       for (let i = 0; i < shots; i++) {
-        const delta = shots > 1 ? (i - (shots - 1) / 2) * w.spread : 0
-        this.shots.push({ ...this.p, angle: a + delta, dmg, ttl: 0.9, hostile: false, color: w.status ? '#ff8a6a' : undefined })
+        const delta = shots > 1 ? (i - (shots - 1) / 2) * (w.spread || 0.16) : 0
+        this.shots.push({
+          ...this.p,
+          angle: a + delta,
+          dmg,
+          weapon: this.weapon,
+          ttl: w.range / 620,
+          hostile: false,
+          color: w.status ? '#ff8a6a' : undefined,
+        })
       }
     } else {
-      const r = w.range + (finisher ? 22 : 0)
+      const r = w.range + (finisher ? (this.weapon === 3 ? 96 : 22) : 0)
+      if (finisher && [3, 6].includes(this.weapon))
+        this.effect('ring', this.p, this.weapon === 3 ? '#ffba65' : '#b4e2ff', 0.42, r)
+      this.grand?.army?.cleave(this.p, r, dmg, finisher ? undefined : a)
       this.effect('arc', this.p, finisher ? '#ffb247' : '#fffbd6', 0.23, r, a)
       for (const f of [...this.foes])
         if (dist(f, this.p) < r && (finisher || Math.cos(dir(this.p, f) - a) > -0.28)) {
-          this.harm(f, dmg, finisher)
+          this.strike(f, dmg, finisher || this.weapon === 1 || this.weapon === 6, this.weapon)
+          if (finisher && this.weapon === 5) this.harm(f, dmg, true)
         }
     }
   }
@@ -940,12 +1040,14 @@ export class Game {
       this.tell('Frost nova is recharging')
       return
     }
-    if (this.energy < 35) {
-      this.tell('You need 35 stamina')
+    const factor = bonus(this.s).nova
+    if (this.energy < 35 * factor) {
+      this.tell('Not enough stamina')
       return
     }
-    this.energy -= 35
-    this.pulseCd = 7
+    this.energy -= 35 * factor
+    this.pulseCd = 7 * factor
+    this.grand?.army?.cleave(this.p, 206, Math.floor(this.damage * 1.6))
     this.sound('rift')
     this.shake = 0.16
     this.effect('ring', this.p, '#7cfeff', 0.54, 206)
@@ -960,17 +1062,44 @@ export class Game {
       }
     this.shots = this.shots.filter((v) => !v.hostile || dist(v, this.p) > 206)
   }
+  block() {
+    if (this.energy < 10 || this.guard > 0) return
+    this.energy -= 10
+    this.guard = 1.25
+    this.effect('ring', this.p, '#75ccff', 0.32, 65)
+  }
+  jump() {
+    if (this.energy < 25 || this.dash > 0 || this.leap > 0) return
+    this.energy -= 25
+    this.leap = 0.5
+    this.invul = 0.42
+  }
   heavy() {
     if (this.attackCd > 0 || this.dash > 0) return
     const w = weapon(this.weapon)
     const a = this.face
     this.face = a
     const dmg = Math.round(this.damage * w.damage * 2.1 * (this.mounted ? 1.4 : 1))
-    this.stroke = { start: this.time, angle: a, weapon: this.weapon, finisher: true, duration: w.duration + 0.12 }
+    this.stroke = {
+      start: this.time,
+      angle: a,
+      weapon: this.weapon,
+      finisher: true,
+      duration: w.duration + 0.12,
+    }
     this.attackCd = w.cooldown + 0.25
     this.sound('sword')
-    this.effect('burst', this.p, '#ff9a4a', 0.3, (w.range || 100) + 20)
-    const r = (w.range || 100) + 30
+    if (this.energy < 20) {
+      this.attackCd = 0
+      this.stroke = undefined
+      this.tell('You need 20 stamina')
+      return
+    }
+    this.energy -= 20
+    const r = Math.min(w.range, 173) + 30
+    this.effect('burst', this.p, '#ff9a4a', 0.35, r)
+    for (let i = 0; i < 3; i++) this.effect('arc', this.p, '#ffdf84', 0.38, r, a + i * 2.094)
+    this.grand?.army?.cleave(this.p, r, dmg)
     for (const f of [...this.foes]) if (dist(f, this.p) < r) this.harm(f, dmg, true)
   }
   ultimate() {
@@ -980,18 +1109,36 @@ export class Game {
     }
     const s = this.s
     const spec = s.conquest?.skills?.spec
+    if (!spec) {
+      this.open('skills')
+      return
+    }
     this.ultCd = 18
+    if (spec === 'commander') {
+      this.grand?.army?.rally()
+      if (this.grand?.army) this.grand.army.morale[1] = Math.max(0, this.grand.army.morale[1] - 15)
+    }
+    if (spec === 'warrior' || spec === 'mage')
+      this.grand?.army?.cleave(this.p, spec === 'warrior' ? 220 : 260, this.damage * 3)
     this.sound('rift')
     this.shake = 0.2
     if (spec === 'warrior') {
       this.effect('burst', this.p, '#ff5a3a', 0.6, 220)
-      for (const f of [...this.foes]) if (dist(f, this.p) < 220) this.harm(f, Math.round(this.damage * 3), true)
+      for (const f of [...this.foes])
+        if (dist(f, this.p) < 220) this.harm(f, Math.round(this.damage * 3), true)
     } else if (spec === 'ranger') {
       for (let i = 0; i < 16; i++)
-        this.shots.push({ ...this.p, angle: (i * Math.PI * 2) / 16, dmg: Math.round(this.damage * 1.4), ttl: 1.1, hostile: false })
+        this.shots.push({
+          ...this.p,
+          angle: (i * Math.PI * 2) / 16,
+          dmg: Math.round(this.damage * 1.4),
+          ttl: 1.1,
+          hostile: false,
+        })
     } else if (spec === 'mage') {
       this.effect('ring', this.p, '#ff8a4a', 0.8, 260)
-      for (const f of [...this.foes]) if (dist(f, this.p) < 260) this.harm(f, Math.round(this.damage * 2.4), true)
+      for (const f of [...this.foes])
+        if (dist(f, this.p) < 260) this.strike(f, Math.round(this.damage * 2.4), true, 8)
     } else {
       this.heal(40)
       this.effect('ring', this.p, '#ffd36a', 0.6, 180)
@@ -1003,7 +1150,8 @@ export class Game {
       this.tell('Buy a horse at the stables first')
       return
     }
-    this.mounted = !this.mounted
+    if (this.grand?.dungeon || this.grand?.courtyard) return this.tell('The passage is too narrow')
+    this.mounted = this.s.conquest.horse.active = !this.mounted
     this.tell(this.mounted ? 'Mounted' : 'Dismounted')
   }
   parry() {
@@ -1040,6 +1188,31 @@ export class Game {
     }
     this.sound('sword')
   }
+  strike(f: Enemy, n: number, stagger: boolean, index: number) {
+    const b = bonus(this.s),
+      w = weapon(index),
+      a = this.s.conquest.armory
+    const crit = Math.random() < b.crit + ([4, 7].includes(index) ? 0.17 : 0)
+    n = Math.round(n * (1 + Math.min(20, a.kills[w.id] || 0) * 0.01) * (crit ? 2 : 1))
+    if (crit) this.float(pt(f.x, f.y - 33), 'Critical!', '#ffe263')
+    const element = a.enchant || w.status
+    if (element) {
+      f.status = element
+      f.ticks = Math.round(4 * b.status)
+      f.nextTick = 0.56
+      if (element === 'storm') {
+        f.cool = 1
+        f.wind = 0
+      }
+    }
+    this.harm(f, n, stagger)
+    if (index === 8) {
+      this.effect('ring', f, '#ffc881', 0.35, 94)
+      for (const other of [...this.foes])
+        if (other !== f && dist(other, f) < 94) this.harm(other, Math.ceil(n * 0.45), false)
+    }
+    if (f.hp <= 0) a.kills[w.id] = (a.kills[w.id] || 0) + 1
+  }
   harm(f: Enemy, n: number, stagger: boolean) {
     if (f.hp <= 0 || !this.foes.includes(f)) return
     if (f.kind === 'gatehouse' && this.battle) {
@@ -1064,12 +1237,18 @@ export class Game {
     }
     if (f.hp > 0) return
     this.foes = this.foes.filter((v) => v !== f)
+    if (this.grand) {
+      this.grand.defeated(f)
+      return
+    }
+    if (isKingdomZone(this.s.zone)) this.s.conquest.kills++
     if (this.battle) {
       this.effect('burst', f, '#ffe283', 0.6, 78)
       this.battle.defeated(f)
       return
     }
-    if (!this.s.wave && (this.s.zone === 'woods' || frontier(this.s.zone) || isKingdomZone(this.s.zone))) this.s.dead.push(f.id)
+    if (!this.s.wave && (this.s.zone === 'woods' || frontier(this.s.zone) || isKingdomZone(this.s.zone)))
+      this.s.dead.push(f.id)
     if (!this.s.wave && isBoss(f)) onKingdomKill(this, f)
     if (!this.s.wave && isBoss(f) && (isNew(f) || isKingdomZone(this.s.zone))) {
       this.flag(f.id)
@@ -1113,7 +1292,13 @@ export class Game {
       return
     }
     if (this.invul > 0) return
-    const damage = Math.round(hit * (this.s.boon === 'oak' ? 0.68 : 1))
+    const damage = Math.max(
+      1,
+      Math.round(
+        hit * bonus(this.s).damageTaken * (this.guarding ? 0.3 : 1) * (this.s.boon === 'oak' ? 0.68 : 1) -
+          (this.mounted ? horseStats(this.s).armor : 0),
+      ),
+    )
     this.s.hp = Math.max(0, this.s.hp - damage)
     this.invul = 0.51
     this.flash = 0.19
@@ -1190,13 +1375,25 @@ export class Game {
     this.s.minutes += dt * 2
     if (this.dawnDay > this.s.realm.lastDawn) dawn(this)
     this.attackCd -= dt
+    this.guard -= dt
+    this.strikeCd -= dt
+    if (this.leap > 0) {
+      this.move(this.p, this.face, dt * 256)
+      this.leap -= dt
+      if (this.leap <= 0) {
+        this.effect('ring', this.p, '#ffc47d', 0.38, 155)
+        this.shake = 0.11
+        for (const f of [...this.foes]) if (dist(f, this.p) < 155) this.harm(f, this.damage * 2, true)
+        this.grand?.army?.cleave(this.p, 155, this.damage * 2)
+      }
+    }
     this.counter -= dt
     this.comboTimer -= dt
     this.invul -= dt
     this.dodgeCd -= dt
     this.pulseCd -= dt
     this.ultCd = Math.max(0, this.ultCd - dt)
-    if (this.mounted && this.moving) this.charge = Math.min(1.5, this.charge + dt * 2.2)
+    if (this.mounted && this.moving) this.charge = Math.min(1, this.charge + dt * 1.6)
     else this.charge = Math.max(0, this.charge - dt * 3)
     this.parryCd = Math.max(0, this.parryCd - dt)
     this.parryTime = Math.max(0, this.parryTime - dt)
@@ -1216,7 +1413,7 @@ export class Game {
       if (spot && dist(spot, this.p) < 79) {
         this.interact(spot)
         if (this.page) return
-      } else if (foe && dist(foe, this.p) < (this.weapon === 2 ? 423 : 89)) {
+      } else if (foe && dist(foe, this.p) < weapon(this.weapon).range * 0.89) {
         this.attack(foe)
       } else {
         if (foe && (!this.path.length || dist(this.path[this.path.length - 1], foe) > 30))
@@ -1227,8 +1424,10 @@ export class Game {
           const run = sprint && this.energy > 2
           this.face = next ? dir(this.p, next) : Math.atan2(dy, dx)
           this.moving = true
-          const speed = dt * (this.mounted ? (run ? horseStats(this.s).sprint : horseStats(this.s).speed) : (run ? 316 : 216))
-          if (run) this.energy -= dt * 32
+          const speed =
+            dt *
+            (this.mounted ? (run ? horseStats(this.s).sprint : horseStats(this.s).speed) : run ? 316 : 216)
+          if (run) this.energy -= dt * 32 * (this.mounted ? horseStats(this.s).stamina : 1)
           const start = { ...this.p }
           this.move(this.p, this.face, next ? Math.min(speed, dist(this.p, next)) : speed)
           const moved = dist(start, this.p)
@@ -1246,6 +1445,20 @@ export class Game {
             )
           }
           this.stride += moved
+          if (this.mounted && this.charge > 0.82 && this.strikeCd <= 0 && moved > 0) {
+            const p = step(this.p, this.face, 52)
+            if (this.nearest(this.foes, 76, p) || this.grand?.army?.near(p, 1, 76)) {
+              const damage = Math.round(
+                this.damage * horseStats(this.s).charge * (this.weapon === 10 ? 1.8 : 1),
+              )
+              for (const f of [...this.foes]) if (dist(f, p) < 76) this.harm(f, damage, true)
+              this.grand?.army?.cleave(p, 76, damage)
+              this.strikeCd = 0.45
+              this.charge = 0.15
+              this.effect('burst', p, '#ffc869', 0.38, 104)
+              this.shake = 0.09
+            }
+          }
           if (next && dist(this.p, next) < 0.1) this.path.shift()
         }
       }
@@ -1268,13 +1481,30 @@ export class Game {
     }
     if (this.page) return
     this.battle?.update(dt)
+    this.grand?.update(dt)
     for (const f of [...this.foes]) {
       if (this.page) return
       const previous = f.wind,
         x = f.x,
         y = f.y
       f.release = Math.max(0, f.release - dt)
-      this.updateEnemy(f, dt)
+      if (f.ticks && f.status) {
+        f.nextTick = (f.nextTick ?? 0) - dt
+        if (f.nextTick <= 0) {
+          f.ticks--
+          f.nextTick = 0.56
+          this.harm(
+            f,
+            Math.ceil(
+              (f.status === 'venom' ? f.max * 0.008 : this.damage * (f.status === 'flame' ? 0.22 : 0.11)) *
+                bonus(this.s).status,
+            ),
+            false,
+          )
+          if (f.hp <= 0) continue
+        }
+      }
+      this.updateEnemy(f, f.ticks && f.status === 'frost' ? dt * 0.55 : dt)
       const movement = Math.hypot(f.x - x, f.y - y)
       f.stride += movement
       if (f.wind > 0) f.look = dir(f, f.target)
@@ -1310,9 +1540,9 @@ export class Game {
       } else {
         const f = this.nearest(this.foes, 36, p)
         if (f) {
-          this.harm(f, shot.dmg, false)
+          this.strike(f, shot.dmg, false, shot.weapon ?? 2)
           shot.ttl = 0
-        }
+        } else if (this.grand?.army?.arrow(p, shot.dmg)) shot.ttl = 0
       }
     }
     this.shots = this.shots.filter((v) => v.ttl > 0)

@@ -18,7 +18,14 @@ export const areas = {
   stormhaven: 'Stormhaven',
 }
 export type Zone = keyof typeof areas
-export const kingdomZones = ['valdoria', 'drakenshold', 'frostgard', 'sylvaris', 'ashenmoor', 'stormhaven'] as const
+export const kingdomZones = [
+  'valdoria',
+  'drakenshold',
+  'frostgard',
+  'sylvaris',
+  'ashenmoor',
+  'stormhaven',
+] as const
 export type KingdomZone = (typeof kingdomZones)[number]
 export const isKingdomZone = (z: Zone | string): z is KingdomZone =>
   (kingdomZones as readonly string[]).includes(z)
@@ -138,7 +145,8 @@ export type SpotKind =
   | 'board'
   | 'shrine'
   | 'dungeon'
-  | 'altar'
+  | 'errand'
+  | 'event'
   | 'stable'
 export type Spot = Point & { id: string; kind: SpotKind; name: string; sprite: number; height: number }
 const spots: Record<Zone, Spot[]> = {
@@ -182,7 +190,7 @@ add('camp', 'east', 1388, 494, 'Whisperwood', 8, 88)
 add('camp', 'gate', 746, 190, 'Sunken Keep', -1, 74)
 add('camp', 'chest', 1437, 672, 'Traveler’s chest', 7, 46, 'gladeChest')
 add('camp', 'elin', 678, 344, 'Elin', 15, 73, 'rescued')
-add('camp', 'stable', 1120, 610, 'Royal stables', 43, 118, 'stable')
+add('camp', 'stable', 996, 567, 'Royal stables', 136, 110, 'stable')
 add('woods', 'home', 130, 485, 'Briar Glen', 8, 80)
 add('woods', 'elin', 392, 318, 'Elin', 15, 73)
 add('woods', 'ward', 638, 751, 'Southern seal', 6, 98, 'south')
@@ -317,7 +325,7 @@ add('mere', 'pledge', 770, 477, 'Palace sundial', 111, 106, 'glass')
 // ── The Age of Conquest: six new kingdoms ────────────────────────────────────
 // Roads connect the new realms to Crownstead and to each other.
 road('town', 'valdoria', 1238, 792, 47)
-road('town', 'stormhaven', 218, 750, 47)
+road('town', 'stormhaven', 289, 754, 47)
 road('valdoria', 'town', 768, 870, 47)
 road('valdoria', 'frostgard', 1270, 520)
 road('valdoria', 'ashenmoor', 290, 520)
@@ -333,7 +341,10 @@ road('ashenmoor', 'sylvaris', 768, 870)
 road('stormhaven', 'town', 768, 870, 47)
 road('stormhaven', 'sylvaris', 290, 520)
 
-const kingdomInfo: Record<KingdomZone, { ruler: [string, string, number]; task: string[]; dungeons: [string, string, number, number][] }> = {
+const kingdomInfo: Record<
+  KingdomZone,
+  { ruler: [string, string, number]; task: string[]; dungeons: [string, string, number, number][] }
+> = {
   valdoria: {
     ruler: ['aurelia', 'Empress Aurelia', 54],
     task: ['Shrine of gold', 'Shrine of oaths', 'Shrine of crowns'],
@@ -371,7 +382,7 @@ const kingdomInfo: Record<KingdomZone, { ruler: [string, string, number]; task: 
 }
 for (const z of kingdomZones) {
   const info = kingdomInfo[z]
-  add(z, 'speaker', 720, 700, info.ruler[1], info.ruler[2], 90, info.ruler[0])
+  add(z, 'speaker', 720, 700, info.ruler[1], 120 + kingdomZones.indexOf(z), 108, info.ruler[0])
   add(z, 'board', 860, 700, 'Contract board', 42, 106, 'board-' + z)
   add(z, 'fire', 980, 660, 'Travelers’ hearth', 46, 82, z + 'Hearth')
   add(z, 'chest', 1220, 700, 'Royal cache', 7, 49, z + 'Cache')
@@ -388,17 +399,8 @@ for (const z of kingdomZones) {
   resources(z, 'herbs', [610, 360], [1180, 760], [570, 610])
   info.dungeons.forEach(([id, name, x, y], _k) => {
     add(z, 'dungeon', x, y, name, 48, 118, 'dg-' + id)
-    const rx = x < 768 ? x + 90 : x - 90
-    add(z, 'altar', rx, y - 70, name + ' · First trial', 45, 96, 'room-' + id + '-0')
-    add(z, 'altar', rx, y + 80, name + ' · Second trial', 45, 96, 'room-' + id + '-1')
   })
 }
-// The Abyssal Throne's trials flank its entrance high in the ashen hills.
-spots.ashenmoor = spots.ashenmoor.map((m) =>
-  m.id.startsWith('room-abyssal')
-    ? { ...m, ...regionPoint('ashenmoor', m.id.endsWith('0') ? 590 : 810, 260) }
-    : m,
-)
 export { spots }
 
 type Polygon = number[][]

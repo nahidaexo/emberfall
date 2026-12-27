@@ -33,16 +33,40 @@ export const creatures = {
   raider: { name: 'Raider', hp: 60, speed: 115, hit: 12, range: 120, art: 40, h: 70 },
   siren: { name: 'Siren', hp: 50, speed: 100, hit: 11, range: 230, art: 41, h: 64 },
   colossus: { name: 'The Gilded Colossus', hp: 2200, speed: 70, hit: 30, range: 160, art: 90, h: 190 },
-  ignaroth: { name: 'Ignaroth, the Ancient Flame Dragon', hp: 3200, speed: 110, hit: 34, range: 260, art: 91, h: 210 },
+  ignaroth: {
+    name: 'Ignaroth, the Ancient Flame Dragon',
+    hp: 3200,
+    speed: 110,
+    hit: 34,
+    range: 260,
+    art: 91,
+    h: 210,
+  },
   fenrath: { name: 'Fenrath, the Frost Beast', hp: 2600, speed: 120, hit: 30, range: 220, art: 92, h: 195 },
-  nythera: { name: 'Queen Nythera, the Moon Witch', hp: 2400, speed: 100, hit: 28, range: 300, art: 93, h: 180 },
+  nythera: {
+    name: 'Queen Nythera, the Moon Witch',
+    hp: 2400,
+    speed: 100,
+    hit: 28,
+    range: 300,
+    art: 93,
+    h: 180,
+  },
   hollow: { name: 'The Hollow Titan', hp: 3500, speed: 60, hit: 36, range: 180, art: 94, h: 220 },
   tempest: { name: 'The Tempest Sovereign', hp: 2800, speed: 130, hit: 32, range: 280, art: 95, h: 200 },
   varkos: { name: 'Varkos, the Blood Emperor', hp: 3000, speed: 105, hit: 33, range: 200, art: 96, h: 195 },
   rimewraith: { name: 'The Frostbound Regent', hp: 2500, speed: 95, hit: 29, range: 240, art: 97, h: 185 },
   eyes: { name: 'The Thousand-Eyed Guardian', hp: 2300, speed: 90, hit: 27, range: 260, art: 98, h: 175 },
   oracle: { name: 'The Moonbound Oracle', hp: 2400, speed: 80, hit: 28, range: 280, art: 99, h: 180 },
-  malachar: { name: 'Malachar, the Fallen General', hp: 2700, speed: 100, hit: 31, range: 200, art: 100, h: 190 },
+  malachar: {
+    name: 'Malachar, the Fallen General',
+    hp: 2700,
+    speed: 100,
+    hit: 31,
+    range: 200,
+    art: 100,
+    h: 190,
+  },
   choir: { name: 'The Forgotten Choir', hp: 2600, speed: 70, hit: 30, range: 260, art: 101, h: 185 },
   admiral: { name: 'The Drowned Admiral', hp: 2500, speed: 110, hit: 29, range: 250, art: 102, h: 180 },
   abyssal: { name: 'The Abyssal King', hp: 4200, speed: 80, hit: 40, range: 300, art: 103, h: 230 },
@@ -62,8 +86,20 @@ export function isBoss(f: Enemy) {
     'raven',
     'vixen',
     'emperor',
-    'colossus', 'ignaroth', 'fenrath', 'nythera', 'hollow', 'tempest',
-    'varkos', 'rimewraith', 'eyes', 'oracle', 'malachar', 'choir', 'admiral', 'abyssal',
+    'colossus',
+    'ignaroth',
+    'fenrath',
+    'nythera',
+    'hollow',
+    'tempest',
+    'varkos',
+    'rimewraith',
+    'eyes',
+    'oracle',
+    'malachar',
+    'choir',
+    'admiral',
+    'abyssal',
   ].includes(f.kind)
 }
 type NewKind = keyof typeof creatures
@@ -200,6 +236,112 @@ export function pattern(f: Enemy) {
     for (let i = 0; i < n; i++) angles.push(a + (i * 2 * Math.PI) / n)
   }
   switch (f.kind) {
+    case 'colossus':
+      color = '#ffcf57'
+      if (f.turn % 2) for (let i = -2; i <= 2; i++) circles.push(step(f.target, 0, i * 171))
+      else ring(phase ? 18 : 9)
+      if (phase && f.turn % 2) fan(5, 0.51)
+      break
+    case 'ignaroth':
+      color = '#ff662c'
+      if (f.turn % 3 === 0) charge = true
+      else fan(phase ? 13 : 7, 0.19)
+      if (phase || charge) for (let i = 0; i < 4; i++) circles.push(step(f, a, 111 * i))
+      break
+    case 'fenrath':
+      color = '#6ae8ff'
+      if (f.turn % 3) charge = true
+      else for (let i = 0; i < 6; i++) circles.push(step(f.target, a + (i * Math.PI) / 3, 162))
+      if (phase) ring(8)
+      break
+    case 'nythera':
+      color = '#dba6ff'
+      for (let i = -2; i <= 2; i++) circles.push(step(f.target, a + i * 0.72 + f.turn, 195))
+      if (f.turn % 2 === 0) ring(phase ? 16 : 9)
+      if (phase) circles.push(f.target)
+      break
+    case 'hollow':
+      color = '#b6ed76'
+      for (let j = 0; j < (phase ? 4 : 2); j++) {
+        circles.push(step(f, a - 0.48, 155 * j), step(f, a + 0.48, 155 * j))
+      }
+      if (f.turn % 2 === 0) charge = true
+      break
+    case 'tempest':
+      color = '#75d7ff'
+      for (let j = -2; j <= 2; j++) circles.push(step(f.target, (f.turn * Math.PI) / 2, j * 160))
+      if (phase || f.turn % 2 === 0) fan(phase ? 8 : 4, 0.48)
+      break
+    case 'varkos':
+      color = '#ff2e5e'
+      if (f.turn % 2) charge = true
+      else ring(12)
+      if (phase || !charge)
+        for (let j = -2; j <= 2; j++) circles.push(step(f.target, a + Math.PI / 2, j * 131))
+      break
+    case 'eyes':
+      color = '#ffb947'
+      for (let i = 0; i < 3; i++) for (let j = -1; j <= 1; j++) angles.push(a + 2.094 * i + 0.19 * j)
+      if (phase || f.turn % 2 === 0) circles.push(f.target, step(f.target, a, 169))
+      break
+    case 'rimewraith':
+      color = '#bce9ff'
+      for (let i = -2; i <= 2; i++) circles.push(step(f.target, Math.PI / 4, i * 163))
+      if (phase) for (let i = -2; i <= 2; i++) if (i) circles.push(step(f.target, -Math.PI / 4, i * 163))
+      if (f.turn % 2 === 0) fan(5, 0.33)
+      break
+    case 'oracle':
+      color = '#e8d1ff'
+      ring(phase ? 20 : 10)
+      for (let i = 0; i < 5; i++) circles.push(step(f, a + 1.257 * i + f.turn, phase ? 280 : 177))
+      break
+    case 'malachar':
+      color = '#c384ff'
+      if (f.turn % 3 !== 2) charge = true
+      else fan(11, 0.23)
+      if (phase) {
+        circles.push(f.target)
+        fan(3, 0.48)
+      }
+      break
+    case 'choir':
+      color = '#7affc8'
+      for (let i = -1; i <= 1; i++) {
+        circles.push(step(f.target, a + i * 2.094 + f.turn, 149))
+        if (phase) circles.push(step(f.target, a + i * 2.094 + f.turn, 288))
+      }
+      if (f.turn % 2) ring(9)
+      else fan(5, 0.18)
+      break
+    case 'admiral':
+      color = '#48eedc'
+      if (f.turn % 3 === 0) charge = true
+      else for (let j = -3; j <= 3; j++) circles.push(step(f.target, Math.PI / 2, j * 146))
+      if (phase) fan(7, 0.27)
+      break
+    case 'abyssal':
+      color = '#dd76ff'
+      if (f.turn % 3 === 0) {
+        charge = true
+        ring(phase ? 21 : 12)
+      } else {
+        fan(phase ? 13 : 7, 0.28)
+        for (let i = 0; i < 8; i++) circles.push(step(f.target, a + (Math.PI * i) / 4, phase ? 165 : 223))
+        if (phase) circles.push(f.target)
+      }
+      break
+    case 'siren':
+    case 'necro':
+    case 'pixie':
+      color = f.kind === 'siren' ? '#5cecff' : '#b2ff72'
+      fan(f.kind === 'pixie' ? 2 : 3, 0.31)
+      break
+    case 'wyvern':
+    case 'valkyrie':
+    case 'duelist':
+    case 'cinder':
+      charge = true
+      break
     case 'scorpion':
       color = '#ffb342'
       if (f.turn % 3 === 0) {
@@ -380,7 +522,7 @@ export function tickLands(g: Game, f: Enemy & { kind: NewKind }, dt: number) {
           stag: 'Whiteout · Dodge across the charge',
           owl: 'Eclipse · Keep moving between volleys',
         } as Record<string, string>
-      )[f.kind] || 'Enraged!',
+      )[f.kind] || data.name + ' · Second phase',
     )
     g.effect('ring', f, pattern(f).color, 0.7, 225)
   }
