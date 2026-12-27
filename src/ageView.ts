@@ -13,6 +13,8 @@ export const newArt: Record<string, HTMLImageElement> = Object.fromEntries(
     ...Object.keys(bounds),
     'depths0',
     'depths1',
+    'isles',
+    'tides',
     'bastion',
     'valdor',
     'draken',
@@ -24,11 +26,12 @@ export const newArt: Record<string, HTMLImageElement> = Object.fromEntries(
 const crops = new Map<string, HTMLCanvasElement>()
 const lands = ['valdor', 'draken', 'north', 'sylvan', 'moor', 'stormhaven']
 export function ground(e: Expedition) {
+  if (e.naval) return newArt.tides
   if (!e.dungeon) return newArt.bastion
-  const key = e.run.key
+  const key = e.delve ? 'isle-' + e.run.key : e.run.key
   if (!crops.has(key)) {
-    const n = Object.keys(dungeonMeta).indexOf(key)
-    const img = newArt['depths' + Math.floor(n / 4)],
+    const n = e.delve ? e.delve.index : Object.keys(dungeonMeta).indexOf(key)
+    const img = e.delve ? newArt.isles : newArt['depths' + Math.floor(n / 4)],
       c = document.createElement('canvas')
     c.width = img.naturalWidth / 2
     c.height = img.naturalHeight / 2
@@ -61,7 +64,7 @@ export function pose(
   c.restore()
 }
 const sequence =
-  'colossus ignaroth fenrath nythera hollow tempest varkos rimewraith eyes oracle malachar choir admiral abyssal duelist halberd cinder wyvern yeti valkyrie treant pixie ghoul necro raider siren'.split(
+  'colossus ignaroth fenrath nythera hollow tempest varkos rimewraith eyes oracle malachar choir admiral abyssal duelist halberd cinder wyvern yeti valkyrie treant pixie ghoul necro raider siren _ _ brineclaw thunderwing coraline pelagos'.split(
     ' ',
   )
 const colors = { storm: '#85d6ff', venom: '#acff77', flame: '#ff953c', frost: '#69fcff' }
@@ -74,17 +77,27 @@ export function newEnemy(v: View, f: Enemy, h: number) {
       v.glint(f.x + Math.cos(i * 8 + v.g.time * 3) * 30, f.y - ((v.g.time * 83 + i * 21) % 96), 4, col)
   }
   if (n < 0) return false
-  const key = 'legends' + Math.floor(n / 4),
+  const key = n >= 28 ? 'seaLords' : 'legends' + Math.floor(n / 4),
     base = (n % 4) * 4,
     dir = Math.cos(f.look ?? Math.PI) > 0
   const t = v.reduced ? 0 : v.g.time
   const wind = f.wind > 0 ? 1 - f.wind / f.windMax : 0
   const action = f.release > 0 ? Math.sin((f.release * Math.PI) / 0.33) : 0
   const frame = base + (f.release > 0 ? 3 : f.wind > 0 ? 2 : Math.floor(f.stride / 28 + t * 1.65) % 2)
-  const rise = [1, 3, 5, 7, 8, 9, 11, 13, 17, 19, 21, 23, 25].includes(n)
+  const rise = [1, 3, 5, 7, 8, 9, 11, 13, 17, 19, 21, 23, 25, 29, 30, 31].includes(n)
     ? 13 + Math.sin(t * 4 + n) * 8
     : Math.abs(Math.sin(f.stride / 18)) * 5
   const x = f.x + (dir ? 1 : -1) * (action * 26 - wind * 10)
+  if (n >= 28) {
+    const col = pattern(f).color
+    v.light(x, f.y - h * 0.33, h, col + '56')
+    if (!v.reduced)
+      for (let i = 0; i < 18; i++) {
+        const a = i * 2.4 + t * 1.8,
+          r = h * (0.46 + 0.21 * Math.sin(i * 4 + t * 2))
+        v.glint(x + Math.cos(a) * r, f.y - ((t * 57 + i * 37) % h) + Math.sin(a) * 22, 3 + wind * 5, col)
+      }
+  }
   if (f.id === 'warden') {
     h *= 1.55
     v.light(x, f.y - h * 0.44, 124, '#ff3e5277')
@@ -252,6 +265,13 @@ export function battlefield(v: View, draws: [number, () => void][]) {
     c = v.c,
     t = v.reduced ? 0 : v.g.time
   if (e.dungeon) {
+    if (e.delve)
+      for (const p of e.delve.traps) {
+        v.oval(p.x, p.y, 89, 89, '#f92d425a')
+        v.oval(p.x, p.y, 89, 89, '#ffe9aa', 3)
+        const r = 89 * (1 - p.time / 1.45)
+        v.oval(p.x, p.y, r, r, '#ff3a4f', 5)
+      }
     const tone = ['#ee673f', '#5ed3ff', '#9b65ff', '#ffa956', '#f56cc4'][e.run.stage]
     v.light(768, 486, 544, tone + '30')
     for (let i = 0; i < 24; i++) {
@@ -260,7 +280,7 @@ export function battlefield(v: View, draws: [number, () => void][]) {
     }
     if (e.run.stage === 1)
       for (const [i, m] of e.markers.entries()) {
-        const col = ['#ffbd49', '#72e1ff', '#aaff8a'][i]
+        const col = ['#ffbd49', '#72e1ff', '#aaff8a'][i % 3]
         v.light(m.x, m.y - 54, 121, col + '8a')
         v.oval(m.x, m.y, 77, 30, col, 4)
       }
@@ -310,9 +330,10 @@ export function battlefield(v: View, draws: [number, () => void][]) {
   }
   for (const h of e.hazards) {
     const q = 1 - h.time / h.max
-    v.oval(h.x, h.y, h.r, h.r, '#f7553640')
+    const friendly = e.run.mode === 'landing'
+    v.oval(h.x, h.y, h.r, h.r, friendly ? '#4aced644' : '#f7553640')
     v.oval(h.x, h.y, h.r * q, h.r * q, '#ffdf83', 4)
-    v.oval(h.x, h.y, h.r, h.r, '#ff5344', 3)
+    v.oval(h.x, h.y, h.r, h.r, friendly ? '#70faff' : '#ff5344', 3)
     const x = h.x - 257 * (1 - q),
       y = h.y - (1 - q) * 400 - 205 * Math.sin(q * Math.PI)
     if (h.fire) {

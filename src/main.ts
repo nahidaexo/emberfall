@@ -85,7 +85,12 @@ function activate(id: string) {
     location.reload()
     return
   }
-  if (id === 'zoom' || id === 'order' || id === 'rally') {
+  if (id.startsWith('nav-')) id = id.slice(4)
+  if (game.grand?.naval && !game.page && !['back', 'pause', 'controls', 'map'].includes(id)) {
+    if (id === 'zoom') game.grand.command(id)
+    else if (['harbor', 'conquest', 'council'].includes(id)) game.open('harbor')
+    else game.grand.naval.command(id === 'broadside' ? 'attack' : id)
+  } else if (id === 'zoom' || id === 'order' || id === 'rally') {
     if (game.grand) game.grand.command(id)
     else if (id !== 'zoom') game.battle?.command(id)
   } else if (id === 'block') game.block()
@@ -122,6 +127,7 @@ const shortcuts: Record<string, string> = {
   '9': 'weapon8',
   '0': 'weapon9',
   '-': 'weapon10',
+  f2: 'harbor',
   h: 'mount',
   y: 'zoom',
   l: 'jump',
@@ -150,17 +156,18 @@ function inputs() {
   document.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button[data-act]')
     if (!b || (game.page && !b.closest('dialog'))) return
-    if (b.dataset.act !== 'attack') activate(b.dataset.act!)
+    if (!['attack', 'broadside'].includes(b.dataset.act!) || e.detail === 0) activate(b.dataset.act!)
     b.blur()
   })
-  const atk = document.querySelector<HTMLElement>('[data-act="attack"]')!
-  atk.onpointerdown = (e) => {
-    atk.setPointerCapture(e.pointerId)
-    touchAttack = true
-    activate('attack')
-  }
-  atk.onlostpointercapture = () => {
-    touchAttack = false
+  for (const atk of document.querySelectorAll<HTMLElement>('[data-act="attack"], [data-act="broadside"]')) {
+    atk.onpointerdown = (e) => {
+      atk.setPointerCapture(e.pointerId)
+      touchAttack = true
+      activate('attack')
+    }
+    atk.onlostpointercapture = () => {
+      touchAttack = false
+    }
   }
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.altKey || e.ctrlKey) return

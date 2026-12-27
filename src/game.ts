@@ -43,6 +43,7 @@ import {
   populateKingdom,
   onKingdomKill,
 } from './conquest.ts'
+import { newFleet } from './sea.ts'
 import { Expedition } from './expedition.ts'
 import { jobAction, contractSpots, contractTarget, nextStory } from './chronicles14.ts'
 import { bonus, weapon, horseStats, weaponUnlocked, type Element } from './armory.ts'
@@ -78,6 +79,8 @@ export type Page =
   | 'province'
   | 'host'
   | 'chronicles'
+  | 'harbor'
+  | 'homecoming'
   | 'conquest'
   | 'contracts'
   | 'stable'
@@ -212,6 +215,7 @@ export function readSave(raw: string | null): Save | null {
     s.realm ??= founding(Math.max(1, Math.floor((s.minutes - 360) / 1440) + 1))
     s.war ??= newWar()
     s.conquest ??= newConquest()
+    if (!Object.hasOwn(s.conquest, 'sea')) s.conquest.sea = newFleet()
     if (
       !validRealm(s.realm) ||
       !validWar(s) ||
@@ -315,6 +319,7 @@ export class Game {
     this.placePet()
     this.populate()
     if (this.escorting) this.caravan = { ...this.pet }
+    if (this.grand?.naval) this.started = true
     if (save.hp <= 0) this.open('fallen')
   }
   get escorting() {
@@ -348,6 +353,7 @@ export class Game {
   }
   get damage() {
     return (
+      (this.s.conquest.sea.chapter[3] === 3 ? 10 : 0) +
       (this.has('won-dawn') ? 6 : 0) +
       (this.has('won-pass') ? 5 : 0) +
       this.s.realm.ranks.barracks * 4 +
@@ -481,6 +487,7 @@ export class Game {
       this.battle &&
       page &&
       [
+        'harbor',
         'atlas',
         'build',
         'kingdom',
@@ -504,6 +511,7 @@ export class Game {
       !['pause', 'map', 'controls', 'fallen', 'reset', 'armory', 'skills', 'conquest'].includes(page)
     )
       page = 'conquest'
+    if (this.grand?.naval && page === 'conquest') page = 'harbor'
     this.page = page
     this.stop()
     this.moving = false
@@ -642,6 +650,7 @@ export class Game {
     return this.nearest(this.markers, 91)
   }
   click(pos: Point) {
+    if (this.grand?.naval) return this.grand.naval.click(pos)
     const foe = this.foes.find(
       (f) => dist(pt(f.x, f.y - beasts[f.kind].h * 0.45), pos) < Math.max(48, beasts[f.kind].h * 0.62),
     )
@@ -1374,6 +1383,10 @@ export class Game {
     if (!this.started) return
     this.s.minutes += dt * 2
     if (this.dawnDay > this.s.realm.lastDawn) dawn(this)
+    if (this.grand?.naval) {
+      this.grand.sail(dt, dx, dy, attacking)
+      return
+    }
     this.attackCd -= dt
     this.guard -= dt
     this.strikeCd -= dt
@@ -1416,6 +1429,12 @@ export class Game {
       } else if (foe && dist(foe, this.p) < weapon(this.weapon).range * 0.89) {
         this.attack(foe)
       } else {
+        if (
+          spot &&
+          this.grand?.delve &&
+          (!this.path.length || dist(this.path[this.path.length - 1], spot) > 30)
+        )
+          this.path = [spot]
         if (foe && (!this.path.length || dist(this.path[this.path.length - 1], foe) > 30))
           this.path = pathTo(this.p, foe, this.can)
         if (this.intent && !foe && !spot) this.stop()

@@ -2,7 +2,7 @@ import { Game } from '../src/game.ts'
 import { Army } from '../src/army.ts'
 import { performance } from 'node:perf_hooks'
 
-for (const count of [150, 200, 250]) {
+for (const count of [150, 200, 250, 400]) {
   const samples = []
   for (let run = 0; run < 6; run++) {
     const g = new Game()

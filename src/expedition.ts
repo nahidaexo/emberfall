@@ -10,6 +10,8 @@ import {
   formations,
   countHost,
 } from './conquest.ts'
+import { Delve } from './delve.ts'
+import { Naval, maritime, armySize, islands, access, seaModes } from './sea.ts'
 import { Army } from './army.ts'
 import { localKinds } from './chronicles14.ts'
 
@@ -31,6 +33,20 @@ export function beginRun(g: Game, mode: Run['mode'], zone: KingdomZone, key = ''
   if (mode === 'siege' && (k.status !== 'neutral' || !g.has(kingdoms[zone].boss))) return
   if (mode === 'defend' && g.s.conquest.threat !== zone) return
   if (mode === 'dungeon' && !Object.hasOwn(dungeonMeta, key)) return
+  if (maritime(mode)) {
+    const i = Number(key),
+      s = g.s.conquest.sea
+    if (
+      !islands[i] ||
+      String(i) !== key ||
+      zone !== islands[i].shore ||
+      !access(s, i) ||
+      s.chapter[i] < seaModes.findIndex((m) => m === mode)
+    )
+      return
+    s.selected = i
+    s.dispatch = ''
+  }
   g.s.conquest.run = { mode, zone, key, stage: 0, route: '' }
   g.grand = new Expedition(g)
   g.started = true
@@ -49,6 +65,11 @@ export class Expedition {
   g: Game
   run: Run
   army?: Army
+  naval?: Naval
+  delve?: Delve
+  get isle() {
+    return islands[Number(this.run.key)]
+  }
   zoom = false
   progress = 0
   time = 0
@@ -66,7 +87,7 @@ export class Expedition {
     this.setup()
   }
   get dungeon() {
-    return this.run.mode === 'dungeon'
+    return this.run.mode === 'dungeon' || this.run.mode === 'delve'
   }
   get siege() {
     return this.run.mode === 'siege'
@@ -76,6 +97,10 @@ export class Expedition {
   }
   get title() {
     const r = this.run
+    if (maritime(r.mode))
+      return r.mode === 'delve'
+        ? this.isle.dungeon
+        : this.isle.name + (r.mode === 'naval' ? ' Strait' : ' · Landing')
     return this.dungeon
       ? dungeonMeta[r.key].name
       : (this.siege ? 'Siege of ' : r.mode === 'defend' ? 'Defense of ' : 'Battle of ') + areas[r.zone]
@@ -91,6 +116,7 @@ export class Expedition {
     )
   }
   get markers(): Spot[] {
+    if (this.delve) return this.delve.markers
     const r = this.run
     if (this.dungeon) {
       if (r.stage === 1)
@@ -121,6 +147,9 @@ export class Expedition {
     return []
   }
   get goal() {
+    if (this.naval) return [this.title, this.naval.objective, 'helm']
+    if (this.delve) return this.delve.goal
+    if (this.run.mode === 'landing') return [this.title, 'V rallies and calls naval fire', 'conquest']
     const r = this.run,
       f = this.g.foes[0],
       m = this.markers[0],
@@ -196,7 +225,15 @@ export class Expedition {
       g.spawn(kind, id, x, y, m)
       g.foes.at(-1)!.active = true
     }
-    if (this.dungeon) {
+    if (r.mode === 'naval') {
+      g.mounted = false
+      this.naval = new Naval(g, Number(r.key))
+    } else if (r.mode === 'landing') {
+      const n = armySize(Number(r.key))
+      this.army = new Army(g, r.zone, n, n)
+    } else if (r.mode === 'delve') {
+      this.delve = new Delve(g, Number(r.key), r.stage)
+    } else if (this.dungeon) {
       const d = dungeonMeta[r.key]
       if (r.stage === 0)
         for (let i = 0; i < d.guards; i++) {
@@ -234,6 +271,17 @@ export class Expedition {
     g.placePet()
     // The objective is already in the HUD. Keep the play area clear on small screens.
     g.noticeTime = 0
+    if (this.delve && r.stage === 2) {
+      g.tell(
+        [
+          'Brineclaw · I stopped the pipes so you could sleep.',
+          'Kera · I kept the bell quiet. Why did the children go on singing?',
+          'Coraline · I promised them spring. I never said which year.',
+          'Pelagos · You came for their names. Do you remember yours?',
+        ][this.delve.index],
+      )
+      g.noticeTime = 4
+    }
   }
   private advance() {
     this.run.stage++
@@ -245,6 +293,13 @@ export class Expedition {
   interact(m: Spot) {
     const g = this.g,
       r = this.run
+    if (this.delve) {
+      if (this.delve.use(m)) {
+        if (r.stage === 2) this.win()
+        else this.advance()
+      }
+      return
+    }
     if (!this.markers.some((v) => v.id === m.id)) return
     if (this.dungeon) {
       if (r.stage === 1) {
@@ -300,7 +355,17 @@ export class Expedition {
   }
   command(id: string) {
     if (id === 'zoom') this.zoom = !this.zoom
-    if (id === 'rally') this.army?.rally()
+    if (id === 'rally' && this.army && this.army.rallyCd <= 0) {
+      this.army.rally()
+      if (this.run.mode === 'landing') {
+        const guns = this.g.s.conquest.sea.guns
+        for (const x of [773, 1613, 2453]) {
+          const u = this.army.near(pt(x, 1360), 1, 750)
+          if (u) this.hazards.push({ x: u.x, y: u.y, r: 204 + guns * 13, time: 1, max: 1, fire: true })
+        }
+        this.g.tell('Mara answers · Covering fire!')
+      }
+    }
     if (id === 'order') {
       const c = this.g.s.conquest
       const next = formations[(formations.indexOf(c.command[0]) + 1) % formations.length]
@@ -308,7 +373,23 @@ export class Expedition {
       this.g.tell('All divisions · ' + next)
     }
   }
+  sail(dt: number, x: number, y: number, attack: boolean) {
+    const n = this.naval!
+    n.update(dt, x, y, attack)
+    if (n.ended === 'won') this.win()
+    else if (n.ended === 'lost') {
+      this.g.s.conquest.sea.dispatch = n.hero.hp
+        ? 'The grain ship sank. Stay close and intercept its attackers.'
+        : 'The flagship sank. Recover floating cargo to mend the hull.'
+      this.leave()
+      this.g.open('harbor')
+    }
+  }
   update(dt: number) {
+    if (this.delve) {
+      this.delve.update(dt)
+      return
+    }
     const g = this.g,
       r = this.run,
       a = this.army
@@ -349,6 +430,12 @@ export class Expedition {
       }
       if (r.mode === 'defend' && a.men.some((u) => u.team && u.hp > 0 && u.y < 1000)) this.gate -= dt * 4
       if (this.gate <= 0 || (!a.count[0] && a.count[1] > 20)) {
+        if (r.mode === 'landing') {
+          g.s.conquest.sea.dispatch = 'The landing failed. Rally with V for covering fire from the fleet.'
+          this.leave()
+          g.open('harbor')
+          return
+        }
         this.leave('The host scattered · Regroup and rally earlier')
         return
       }
@@ -398,8 +485,11 @@ export class Expedition {
     for (const h of this.hazards) {
       h.time -= dt
       if (h.time > 0) continue
-      if (dist(h, g.p) < h.r) g.damageHero(r.route === 'Siege tower' ? 7 : 15, h)
-      a?.cleave(h, h.r, 16, undefined, 0)
+      if (r.mode === 'landing') a?.cleave(h, h.r, 33 + g.s.conquest.sea.guns * 5)
+      else {
+        if (dist(h, g.p) < h.r) g.damageHero(r.route === 'Siege tower' ? 7 : 15, h)
+        a?.cleave(h, h.r, 16, undefined, 0)
+      }
       g.effect('burst', h, h.fire ? '#ff8e40' : '#c4d8ff', 0.47, h.r)
     }
     this.hazards = this.hazards.filter((h) => h.time > 0)
@@ -416,6 +506,29 @@ export class Expedition {
       r = this.run,
       k = c.kingdoms[r.zone]
     let msg = this.title + ' won'
+    if (maritime(r.mode)) {
+      const i = Number(r.key),
+        sea = c.sea,
+        stage = seaModes.findIndex((m) => m === r.mode)
+      const first = sea.chapter[i] === stage
+      sea.dispatch = this.isle.missions[stage] + ' complete'
+      if (first) {
+        sea.chapter[i]++
+        c.influence += 5
+        c.essence += stage + 1
+        s.bag.gold += 45
+        g.earn(95)
+        g.heal(g.maxHp)
+        s.bag.potions += 2
+        if (stage === 1) c.hostXp += 65
+        sea.dispatch += stage === 2 ? ' · ' + this.isle.relic : ' · 45 gold and 95 XP'
+        journal(s, sea.dispatch)
+      }
+      this.leave(sea.dispatch)
+      g.open('harbor')
+      g.sound('reward')
+      return
+    }
     if (this.dungeon) {
       const d = dungeonMeta[r.key]
       const first = !g.has('depth-' + r.key)
@@ -447,7 +560,7 @@ export class Expedition {
   }
   leave(message = 'Withdrew to the road') {
     const g = this.g
-    g.travel(this.run.mode === 'field' ? g.s.zone : this.run.zone)
+    g.travel(this.run.mode === 'field' || maritime(this.run.mode) ? g.s.zone : this.run.zone)
     g.tell(message)
   }
 }

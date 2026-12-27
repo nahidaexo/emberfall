@@ -1,8 +1,14 @@
-# Emberfall · The Age of Conquest
+# Emberfall · Tides of Dominion
 
 The king saved the valley from a wildfire by ringing a bell. The price was one voice from every home.
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
+
+**Version 1.5 · Tides of Dominion** follows the echo of the Hollow Bell out to sea. Captain Mara heard a familiar lullaby below the wreck of the Wren. Now a drowned fleet off Stormhaven is singing it back.
+
+![Rowan’s flagship leads the grain convoy past the reefs of Solcara](docs/tides.webp)
+
+[Watch the gameplay clip](docs/tides.mp4) · [Start sailing](#tides-of-dominion) · [Release notes](docs/CHANGELOG-v1.5.md)
 
 **Version 1.4 · The Age of Conquest** brings the atlas to 16 lands. Fight beside cavalry, break a castle gate under fire, and decide which of six rival courts gets a seat at your table.
 
@@ -37,6 +43,23 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 2. Gather timber and stone from the sparkling piles. Build the hearth lodge to shelter the refugees and open the road east. Rest by the fire to replenish resources.
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
+
+## Tides of Dominion
+
+Open **Harbor** with the anchor button or **F2**. The first three island kingdoms can be played in any order. For the fullest story, finish The Hollow Bell and meet Mara on Amber Coast first. You can also start at level one. The Harbor is accessible through the journal and the atlas. The island campaigns have their own sea chart and leave your mainland objectives intact.
+
+| Kingdom | Sea battle | Soldiers including reserves | Dungeon |
+| --- | --- | ---: | --- |
+| Solcara | Escort the grain ship through the blockade | 580 | The Copper Wells |
+| Skeld | Silence both signal forts | 650 | The White Belfry |
+| Viridane | Survive two waves of ghost ships | 720 | Orchard of Bones |
+| Nacreon | Break the violet ward and sink the flagship | 800 | The Ninth Sound |
+
+**At sea** steer with WASD, the arrow keys or a drag. Tap water to set a heading and tap an enemy to focus fire. Hold **Space** or **Volley** to keep shooting. Use **Q** for a mortar strike, **Shift** for a burst of speed and a ram, **F** for repairs, **T** for escort orders, and **Y** to zoom. Sail over chests to recover hull. Red rings mark incoming fire. Upgrade your hull, guns and escort count at the shipyard.
+
+**On shore** use **V** to rally and call in fire from the fleet. Blue rings mark friendly strikes. Use **T** for formations. In each dungeon, clear the watch, solve the lock, defeat the guardian and collect the relic. Tap the objective to pursue a foe or find the next puzzle marker.
+
+**At the treaty table** annex a port for gold or offer a charter for supplies. The choice is permanent. Settle three ports to reveal Nacreon. Take the song home to Briar Glen after the last treaty. Reopen Mara’s log to read the completed chapters. Replays grant no second completion reward. Reloading during an expedition restarts the current battle or chamber.
 
 ## The Age of Conquest
 
@@ -195,12 +218,15 @@ The Borrowed Sun adds `src/sun.ts` for the three royal quests and `src/host.ts` 
 
 The Age of Conquest uses `src/army.ts` for troops and orders, `src/expedition.ts` for siege and dungeon progression, `src/conquest.ts` for state and government, `src/chronicles14.ts` for contracts, and `src/ageUi.ts` and `src/ageView.ts` for the interface and visuals.
 
-Run `npm test` for simulation coverage of all five campaigns, including save migration, battlefield commands, contracts, bosses, siege checkpoints, and endings. With the dev server running on port 3000, run the browser checks in a second terminal.
+Tides of Dominion adds `src/sea.ts` for fleet movement and combat, `src/harbor.ts` for the campaign and epilogue, `src/ocean.ts` for naval rendering and `src/delve.ts` for the island dungeons.
+
+Run `npm test` for simulation coverage of all six campaigns, including save migration, battlefield commands, contracts, bosses, siege checkpoints, and endings. With the dev server running on port 3000, run the browser checks in a second terminal.
 
 ```sh
 npx playwright install chromium
 npm run e2e
 npm run e2e:conquest
+npm run e2e:tides
 npm run benchmark
 ```
 

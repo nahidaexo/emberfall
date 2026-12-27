@@ -49,8 +49,13 @@ export function audience(g: Game) {
         'Mara',
         'Captain of the Wren',
         50,
-        'The Wren will sail again. I’ve promised to let the first mate name her this time.',
-        'Visit the steward in Crownstead to check the mail.',
+        g.has('song-home')
+          ? 'My first mate finally named the new ship. Come down to the wharf and see the letters on her bow. Home.'
+          : g.s.conquest.sea.chapter.some(Boolean)
+            ? 'The first mate is teaching the crew that tune from the islands. The one the Bell carried all the way from your valley.'
+            : 'The Wren will sail again. A chart washed up on the beach this morning. I can hear a song coming from it.',
+        'Open the Harbor to follow the song, or visit the steward in Crownstead to check the mail.',
+        ['harbor', 'Open the Harbor'],
       )
     case 'tor':
       if (!g.has('tor'))

@@ -132,9 +132,13 @@ export function agePanel(
               : '') +
             (r.siege
               ? '<p>Ram blows hit hardest. A siege tower shields against oil. A trebuchet fires from the rear. Ladders give access to a shorter assault. Approach each defense and use E repeatedly. Defeat the royal guard, then hold the standard for four seconds.</p>'
-              : r.dungeon
-                ? '<p>Clear the guards and use the north door. Read the seals in order. Find the hidden route for extra essence. The sanctuary is safe from traps.</p>'
-                : '') +
+              : r.delve
+                ? '<p>' + r.isle.tale[2] + ' Follow the objective and step clear of the red circles.</p>'
+                : r.run.mode === 'landing'
+                  ? '<p>' + r.isle.tale[1] + ' Rally to call covering fire from Mara’s fleet.</p>'
+                  : r.dungeon
+                    ? '<p>Clear the guards and use the north door. Read the seals in order. Find the hidden route for extra essence. The sanctuary is safe from traps.</p>'
+                    : '') +
             '<p>Autosaves restart this stage. Withdrawing ends the expedition.</p>',
           action('back', 'Resume') +
             (!r.dungeon ? action('ac-zoom', r.zoom ? 'Follow Rowan' : 'Tactical view') : '') +

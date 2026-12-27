@@ -1,3 +1,4 @@
+import { seascape } from './ocean.ts'
 import { asset } from './assets.ts'
 import { type Point, clamp, pt, dist, step, dir, buildings } from './world.ts'
 import { Game, beasts, type Enemy } from './game.ts'
@@ -161,7 +162,7 @@ export class View {
   get ground() {
     const active = this.g.s.war.active
     if (this.g.grand)
-      return this.g.grand.run.mode === 'field'
+      return ['landing', 'field'].includes(this.g.grand.run.mode)
         ? (landscape(this.g.grand.run.zone) ?? sheets.stormhaven)
         : ground(this.g.grand)
     if (!active && landscape(this.g.s.zone)) return landscape(this.g.s.zone)!
@@ -181,8 +182,10 @@ export class View {
     if (this.g.battle?.grand) this.zoom = Math.max(w / 2510, h / 1680, Math.min(w / 2180, h / 1320), 0.51)
     if (this.g.grand && !this.g.grand.dungeon) {
       this.zoom = this.g.grand.zoom
-        ? Math.max(w / 3225, h / 2150)
-        : Math.max(w / 3110, h / 2090, Math.min(w / 1940, h / 1190), 0.55)
+        ? this.g.grand.naval && w < h
+          ? Math.max(w / 1850, h / 3250)
+          : Math.max(w / 3225, h / 2150)
+        : Math.max(w / 3110, h / 2090, Math.min(w / 1940, h / 1190), this.g.grand.naval ? 0.42 : 0.55)
     }
     this.vw = w / this.zoom
     this.vh = h / this.zoom
@@ -199,6 +202,7 @@ export class View {
       0,
       1024 * this.size - this.vh,
     )
+    if (this.g.grand?.naval && this.vh > 2150) this.top = (2150 - this.vh) / 2
     const k = this.zoom * ratio
     this.c.setTransform(k, 0, 0, k, -this.left * k, -this.top * k)
     this.c.imageSmoothingEnabled = true
@@ -623,7 +627,12 @@ export class View {
       { zone } = g.s,
       t = this.reduced ? 0 : g.time
     const size = this.size
+    if (g.grand?.naval && this.vh > 2150) {
+      c.fillStyle = '#061829'
+      c.fillRect(this.left, this.top, this.vw, this.vh)
+    }
     c.drawImage(this.ground, 0, 0, 1536 * size, 1024 * size)
+    if (g.grand?.naval) return seascape(this, g.grand.naval)
     const night = clamp((Math.abs(g.hour - 12) - 5) / 2, 0, 1)
     if (!g.grand && !g.battle && night > 0 && zone !== 'citadel') {
       c.fillStyle = `rgba(10,14,67,${night * (zone === 'camp' || zone === 'town' ? 0.55 : 0.29)})`
@@ -765,6 +774,8 @@ export class View {
       c.arc(p.x, p.y, r, 0, tau)
       c.fill()
     }
+    if (g.grand?.naval)
+      for (const b of g.grand.naval.boats) if (b.hp) dot(b, b.red ? '#ff7259' : '#63fdd0', 27)
     const target = g.objective[2]
     const markers = g.markers
     if (g.grand?.army)

@@ -1983,3 +1983,265 @@ dialog.wide header {
     max-width: 90vw;
   }
 }
+
+#realmnav [data-act='harbor'] {
+  color: #8ceafa;
+}
+#navhud,
+#hud.sailing > :not(#navhud) {
+  display: none !important;
+}
+#hud.sailing #navhud {
+  display: block !important;
+}
+#sea-info,
+#helms button {
+  background: linear-gradient(#143655f7, #08162af5);
+  box-shadow:
+    0 0 0 2px #041226,
+    0 6px 15px #00102886,
+    inset 0 1px 2px #7bb7c577;
+  border-color: #ceaa69;
+}
+#sea-info {
+  position: absolute;
+  top: var(--edge);
+  left: var(--edge);
+  padding: 12px 19px;
+  line-height: 1.4;
+}
+#sea-info strong {
+  color: var(--gold);
+  font-size: 21px;
+}
+#sea-info small,
+#helms small {
+  display: block;
+  color: #90f3ff;
+}
+#sea-info meter {
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+#helms {
+  position: absolute;
+  bottom: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+#helms button {
+  width: 92px;
+  padding: 9px 3px;
+}
+#helms button:first-child {
+  border-color: #fff089;
+  color: #fff089;
+}
+#helms button:hover {
+  filter: brightness(1.27);
+}
+#hud.sailing ~ #message {
+  bottom: 129px;
+}
+.ports nav,
+.port-actions {
+  display: flex;
+  gap: 9px;
+}
+.ports nav button {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 7px;
+  background: #151c25;
+  border: 1px solid #67503e;
+  border-radius: 6px;
+  padding: 5px;
+  text-align: left;
+  font: 700 18px var(--pixel);
+  color: var(--tint);
+}
+.ports nav small,
+.ports article small {
+  display: block;
+  color: #edd9ae;
+  font: 600 13px 'IBM Plex Sans';
+  letter-spacing: 1px;
+}
+.ports nav button[aria-pressed='true'] {
+  border-color: var(--tint);
+  background: #22405b;
+}
+.ports .dispatch {
+  display: block;
+  color: #93efc9;
+  margin: 10px 0;
+}
+.ports article {
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 20px;
+  border: 1px solid #51809d;
+  border-radius: 7px;
+  margin: 12px 0;
+}
+.ports article .medallion {
+  width: 160px;
+  height: 160px;
+}
+.ports article div {
+  flex: 1;
+}
+.ports h3 {
+  font: 700 28px var(--pixel);
+  margin: 5px 0;
+  color: var(--gold);
+}
+.ports p,
+.ports article p {
+  font: 500 16px/1.4 'IBM Plex Sans';
+  margin: 7px 0 12px;
+  color: #f4ebd9;
+}
+.ports b {
+  color: #97f4ff;
+  font-size: 15px;
+}
+.port-actions .action {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 5px;
+  font-size: 16px;
+}
+.ports details {
+  padding: 10px 0 2px;
+}
+.ports summary {
+  cursor: pointer;
+  color: #ffd987;
+}
+.ports details .port-actions {
+  margin-top: 8px;
+}
+@media (max-width: 1060px) {
+  #realmnav span {
+    display: none;
+  }
+  #realmnav button {
+    padding: 2px 7px;
+  }
+}
+@media (max-width: 760px), (max-height: 480px) {
+  #helms {
+    width: 96%;
+    gap: 6px;
+  }
+  #helms button {
+    font-size: 14px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 0;
+  }
+  #sea-info {
+    font-size: 14px;
+    padding: 6px 10px;
+  }
+  #sea-info strong {
+    font-size: 17px;
+  }
+  .ports article .medallion {
+    width: 92px;
+    height: 92px;
+  }
+  .ports nav button {
+    flex-direction: column;
+    text-align: center;
+    font-size: 15px;
+    gap: 0;
+  }
+  .ports nav small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .ports .medallion {
+    width: 42px;
+    height: 42px;
+  }
+  .ports p,
+  .ports article p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 530px) {
+  #helms {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 94%;
+    gap: 7px;
+  }
+  #helms button {
+    width: auto;
+    font-size: 16px;
+  }
+  #helms button:first-child {
+    grid-row: 1/3;
+    color: var(--gold);
+  }
+  #helms button:first-child small {
+    margin-top: 10px;
+  }
+  #hud.sailing ~ #message {
+    bottom: 145px;
+  }
+  .ports article {
+    padding: 11px;
+    display: block;
+    position: relative;
+  }
+  .ports article .medallion {
+    position: absolute;
+    top: 4px;
+    right: 7px;
+    width: 64px;
+    height: 64px;
+  }
+  .ports article h3,
+  .ports article small {
+    max-width: 79%;
+  }
+  .ports h3 {
+    font-size: 22px;
+  }
+  .ports nav {
+    gap: 4px;
+  }
+  .ports nav button {
+    padding: 3px 0;
+    min-width: 0;
+  }
+  .port-actions .action {
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 1061px) and (max-width: 1550px) {
+  #realmnav button {
+    padding: 1px 6px;
+    gap: 4px;
+  }
+  #realmnav button[data-act='kingdom'] span,
+  #realmnav button[data-act='atlas'] span {
+    display: none;
+  }
+}
+@media (min-width: 1061px) and (max-width: 1210px) {
+  #realmnav button[data-act='council'] span {
+    display: none;
+  }
+}

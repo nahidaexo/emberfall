@@ -93,7 +93,9 @@ export class Army {
         const y =
           this.y +
           (!!team !== defend ? -1 : 1) *
-            (courtyard ? 94 + Math.floor(i / 33) * 44 : 130 + Math.floor(i / 33) * 56)
+            (courtyard
+              ? 94 + Math.floor(i / 33) * 44
+              : 130 + Math.floor(i / 33) * Math.min(56, 390 / Math.ceil(n / 33)))
         const u: Soldier = {
           x,
           y,
@@ -113,7 +115,7 @@ export class Army {
           down: 0,
           morale: 100,
         }
-        if (!courtyard && i >= n - 15) this.reserves.push(u)
+        if (!courtyard && i >= n - (n > 250 ? Math.floor(n * 0.14) : 15)) this.reserves.push(u)
         else this.men.push(u)
       }
     }

@@ -69,6 +69,18 @@ export const creatures = {
   },
   choir: { name: 'The Forgotten Choir', hp: 2600, speed: 70, hit: 30, range: 260, art: 101, h: 185 },
   admiral: { name: 'The Drowned Admiral', hp: 2500, speed: 110, hit: 29, range: 250, art: 102, h: 180 },
+  brineclaw: {
+    name: 'Brineclaw, Keeper of Wells',
+    hp: 680,
+    speed: 86,
+    hit: 14,
+    range: 210,
+    art: 104,
+    h: 164,
+  },
+  thunderwing: { name: 'Kera, the Bell Thief', hp: 920, speed: 138, hit: 17, range: 260, art: 105, h: 189 },
+  coraline: { name: 'Coraline, Root Mother', hp: 1130, speed: 98, hit: 19, range: 305, art: 106, h: 182 },
+  pelagos: { name: 'Pelagos, Keeper of Names', hp: 1760, speed: 117, hit: 23, range: 305, art: 107, h: 222 },
   abyssal: { name: 'The Abyssal King', hp: 4200, speed: 80, hit: 40, range: 300, art: 103, h: 230 },
 }
 export function isBoss(f: Enemy) {
@@ -99,6 +111,10 @@ export function isBoss(f: Enemy) {
     'malachar',
     'choir',
     'admiral',
+    'brineclaw',
+    'thunderwing',
+    'coraline',
+    'pelagos',
     'abyssal',
   ].includes(f.kind)
 }
@@ -318,6 +334,32 @@ export function pattern(f: Enemy) {
       if (f.turn % 3 === 0) charge = true
       else for (let j = -3; j <= 3; j++) circles.push(step(f.target, Math.PI / 2, j * 146))
       if (phase) fan(7, 0.27)
+      break
+    case 'brineclaw':
+      color = '#ffa444'
+      charge = f.turn % 2 === 0
+      for (const side of [-1, 1])
+        for (let i = 1; i <= 3; i++) circles.push(step(f.target, a + side * 1.57, 115 * i))
+      if (phase || !charge) fan(phase ? 7 : 3, 0.27)
+      break
+    case 'thunderwing':
+      color = '#80f6ff'
+      charge = f.turn % 3 === 1
+      for (let i = -3; i <= 3; i++) circles.push(step(f.target, a + f.turn * 1.57, 145 * i))
+      if (phase || !charge) ring(phase ? 11 : 6)
+      break
+    case 'coraline':
+      color = '#86ffb6'
+      for (let i = 0; i < 6; i++) circles.push(step(f.target, a + f.turn + i * 1.047, phase ? 158 : 210))
+      if (f.turn % 2) circles.push(f.target)
+      fan(phase ? 13 : 7, 0.24)
+      break
+    case 'pelagos':
+      color = '#c496ff'
+      charge = f.turn % 3 === 0
+      for (let i = 0; i < (phase ? 12 : 7); i++) circles.push(step(f.target, i * 2.4 + f.turn, 38 * i))
+      for (let i = 0; i < 3; i++)
+        for (let j = -1; j <= (phase ? 3 : 1); j++) angles.push(a + i * 2.094 + j * 0.18)
       break
     case 'abyssal':
       color = '#dd76ff'

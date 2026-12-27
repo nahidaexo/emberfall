@@ -6,7 +6,12 @@ try {
   const s = newGame()
   s.conquest.host.royal = 90
   s.conquest.influence = 100
-  s.conquest.run = { mode: 'field', zone: 'valdoria', key: '', stage: 0, route: '' }
+  Object.assign(s.conquest.sea, {
+    chapter: [3, 3, 3, 1],
+    terms: ['charter', 'annex', 'charter', ''],
+    selected: 3,
+  })
+  s.conquest.run = { mode: 'landing', zone: 'ashenmoor', key: '3', stage: 0, route: '' }
   await p.addInitScript((s) => {
     localStorage.setItem('emberfall:1', JSON.stringify(s))
     localStorage.setItem('muted', '1')
@@ -14,7 +19,7 @@ try {
   await p.goto(process.argv[2] || 'http://localhost:3000/')
   await p.waitForSelector('#command:visible')
   await p.keyboard.press('y')
-  console.log('Chromium', browser.version(), '1280×720, DPR 1, 500 troops including reserves, tactical view')
+  console.log('Chromium', browser.version(), '1280×720, DPR 1, 800 troops including reserves, tactical view')
   console.log(
     await p.evaluate(async () => {
       const times = []

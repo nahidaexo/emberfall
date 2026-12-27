@@ -1,3 +1,4 @@
+import { newFleet, validFleet, maritime, islands, seaModes, access } from './sea.ts'
 // Emberfall v1.4 - conquest state, host armies, kingdoms, dungeons and side contracts.
 import type { Cost } from './world.ts'
 import { areas, regionPoint, kingdomZones, isKingdomZone, spots, type KingdomZone } from './world.ts'
@@ -313,7 +314,7 @@ export function hostPower(host: Record<string, number>, s: Save) {
 export const formations = ['line', 'wall', 'wedge', 'square', 'volley', 'flank', 'ambush', 'retreat'] as const
 export type Formation = (typeof formations)[number]
 export type Run = {
-  mode: 'siege' | 'defend' | 'field' | 'dungeon'
+  mode: (typeof seaModes)[number] | 'siege' | 'defend' | 'field' | 'dungeon'
   zone: KingdomZone
   key: string
   stage: number
@@ -363,6 +364,7 @@ export type Conquest = {
   invasion: boolean
   invaded: boolean
   formation: string
+  sea: ReturnType<typeof newFleet>
   run?: Run
   threat?: KingdomZone
   deadline: number
@@ -380,6 +382,7 @@ export type Conquest = {
 export function newConquest(): Conquest {
   return {
     kingdoms: Object.fromEntries(kingdomZones.map((z, i) => [z, freshCourt(i)])),
+    sea: newFleet(),
     deadline: 0,
     command: ['line', 'line', 'line'],
     captives: 0,
@@ -487,16 +490,29 @@ export function validConquest(c: Conquest) {
     )
       return false
   }
+  if (!validFleet(c.sea)) return false
   const r = c.run,
     a = c.armory
   if (
     r &&
     (!isKingdomZone(r.zone) ||
       !num(r.stage) ||
-      !['field', 'siege', 'defend', 'dungeon'].includes(r.mode) ||
+      !['field', 'siege', 'defend', 'dungeon', ...seaModes].includes(r.mode) ||
       (r.mode === 'dungeon' ? !Object.hasOwn(dungeonMeta, r.key) || r.stage > 4 : r.stage > 5))
   )
     return false
+  if (r && maritime(r.mode)) {
+    const i = Number(r.key)
+    if (
+      !islands[i] ||
+      String(i) !== r.key ||
+      islands[i].shore !== r.zone ||
+      !access(c.sea, i) ||
+      c.sea.chapter[i] < seaModes.findIndex((m) => m === r.mode) ||
+      r.stage > (r.mode === 'delve' ? 2 : 0)
+    )
+      return false
+  }
   if (
     r &&
     ((r.mode === 'siege' && r.stage > 0 && !engines.includes(r.route)) ||
@@ -855,6 +871,14 @@ export function conquestDawn(g: Game, days: number) {
     c = s.conquest
   for (let d = 0; d < Math.min(365, days); d++) {
     const day = g.dawnDay - days + d + 1
+    for (const treaty of c.sea.terms) {
+      if (treaty === 'annex') s.bag.gold += 18
+      if (treaty === 'charter') {
+        s.bag.wood += 6
+        s.bag.stone += 3
+        s.bag.potions++
+      }
+    }
     const owned = settled(s)
     if (c.threat && day > c.deadline && !c.run) {
       const k = c.kingdoms[c.threat]

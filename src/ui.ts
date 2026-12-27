@@ -1,3 +1,5 @@
+import { Anchor } from 'lucide'
+import { hearthSong, harborPanel, harborAction, helm, updateHelm } from './harbor.ts'
 import { courts } from './sun.ts'
 import { crowns, isCrown } from './world.ts'
 import { council } from './council.ts'
@@ -123,7 +125,7 @@ export class UI {
       ${button('controls', 'Settings & controls', icon(Settings, 23), 'frame square')}
       ${button('pause', 'Pause [Esc]', icon(Pause, 23), 'frame square')}
     </div>
-    <div id="realmnav">${button('council', 'War council [C]', icon(Swords, 22) + '<span>War council</span>', 'frame')}${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}${button('conquest', 'Conquest [N]', art(7, 31) + '<span>Conquest</span>', 'frame')}</div>
+    ${helm}<div id="realmnav">${button('harbor', 'Harbor [F2]', icon(Anchor, 22) + '<span>Harbor</span>', 'frame')}${button('council', 'War council [C]', icon(Swords, 22) + '<span>War council</span>', 'frame')}${button('atlas', 'World atlas [G]', art(9, 31) + '<span>Atlas</span>', 'frame')}${button('kingdom', 'Kingdom [K]', picture('kingdom', 5) + '<span>Kingdom</span>', 'frame')}${button('conquest', 'Conquest [N]', art(7, 31) + '<span>Conquest</span>', 'frame')}</div>
     <div id="arts"><button data-act="arts" class="frame" id="art-toggle">Skills</button><div hidden id="moves">${[
       ['heavy', 'Spin · X'],
       ['jump', 'Leap · L'],
@@ -191,12 +193,21 @@ export class UI {
       element('tooltip').hidden = true
       return
     }
+    const sea = g.grand?.naval
+    element('hud').classList.toggle('sailing', !!sea)
+    if (sea) {
+      updateHelm(sea)
+      element('message').hidden = g.noticeTime <= 0
+      element('message').textContent = g.notice
+      return
+    }
     const near = g.near(),
       goal = g.objective
     const boss = g.foes.find(isBoss)
     const b = g.battle
     const stamp = [
       g.grand?.title,
+      g.grand?.delve ? goal.join() : null,
       g.grand?.army?.count.join(),
       Math.ceil(g.grand?.army?.rallyCd ?? 0),
       s.conquest.command.join(),
@@ -343,7 +354,8 @@ export class UI {
     if (page !== 'atlas') this.selection = undefined
     d.classList.toggle(
       'wide',
-      agePage(page) ||
+      page === 'harbor' ||
+        agePage(page) ||
         page === 'atlas' ||
         page === 'kingdom' ||
         (page === 'council' && !g.battle && s.zone === 'town' && g.has('muster')),
@@ -364,6 +376,10 @@ export class UI {
     const go = (name = 'Continue', id = 'back') => action(id, name)
     const quote = (t: string) => `<p class="quote">“${t}”</p>`
     const supplies = `<div class="supplies">${items.map((k) => `<div>${art(itemArt[k], 42)}<b>${s.bag[k]}</b><small>${labels[k]}</small></div>`).join('')}</div>`
+    if (page === 'harbor') {
+      harborPanel(g, show, action)
+      return
+    }
     if (agePage(page)) {
       agePanel(g, show, action)
       return
@@ -395,7 +411,11 @@ export class UI {
           'World atlas',
           `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas2.webp')}">${pins}</div>${kingdoms}
           <div class="trip"><div><strong>${areas[selected]}</strong><p>${selected === s.zone ? 'Roads to ' + routes : reason || descriptions[selected]}</p></div>${selected === s.zone ? go('Local map', 'map') : action('go-' + selected, 'Travel', !!reason)}</div>`,
-          go('Kingdom', 'kingdom') + go('Star Roads', 'roads') + go('Borrowed Sun', 'sun') + go('Close'),
+          go('Kingdom', 'kingdom') +
+            go('Star Roads', 'roads') +
+            go('Borrowed Sun', 'sun') +
+            go('Harbor', 'harbor') +
+            go('Close'),
           'Emberfall · ' + s.realm.visited.length + ' / ' + zones.length + ' discovered',
         )
         break
@@ -507,6 +527,18 @@ export class UI {
         )
         break
       }
+      case 'homecoming':
+        show(
+          'Rowan, row home',
+          quote('Row the river, row the foam. Leave one light to call me home.') +
+            '<p>' +
+            hearthSong(g) +
+            '</p>',
+          go('Stay in Briar Glen') + go('Mara’s log', 'harbor'),
+          'Tides of Dominion · Epilogue',
+          50,
+        )
+        break
       case 'bram': {
         const known = g.has('bram')
         const line = s.ending
@@ -519,6 +551,9 @@ export class UI {
         show(
           'Bram',
           quote(line) +
+            (g.has('song-home')
+              ? '<p>Bram taps the rhythm of the sailors’ song on the handle of his hammer.</p>'
+              : '') +
             (g.has('lodge')
               ? ''
               : '<p>Gather 6 timber and 4 stone from the glen, then open Build with B.</p>'),
@@ -667,6 +702,7 @@ export class UI {
           go('The Star Roads', 'roads') +
             go('Borrowed Sun', 'sun') +
             go('War council', 'council') +
+            go('Harbor', 'harbor') +
             go('Follow objective', 'track'),
           'The Hollow Bell · Chapter ' + (chapter + 1),
         )
@@ -726,7 +762,11 @@ export class UI {
       case 'fate':
         show(
           'The Hollow Bell',
-          quote('Rowan? I had a song for you once. I thought I could save them all.') +
+          quote(
+            g.has('song-home')
+              ? 'Rowan, row home. I heard you on the other side of the wall. I remember the whole song now.'
+              : 'Rowan? I had a song for you once. I thought I could save them all.',
+          ) +
             '<p>Your father lowers his sword. Ring the Bell and take his place as Keeper, or shatter it and face the fires together.</p><p>Ring it to shorten frost nova’s cooldown on each trial kill. Shatter it to recover health instead.</p>',
           go('Ring the Bell', 'ring') + go('Shatter it', 'break'),
           'The Keeper',
@@ -806,7 +846,9 @@ export class UI {
       element('moves').hidden = !element('moves').hidden
       return
     }
-    if (id.startsWith('ac-')) ageAction(g, id)
+    if (id === 'harbor') g.open('harbor')
+    else if (id.startsWith('sea-')) harborAction(g, id)
+    else if (id.startsWith('ac-')) ageAction(g, id)
     else if (id.startsWith('pin-')) {
       this.selection = id.slice(4) as Zone
       g.open('atlas')

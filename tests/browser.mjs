@@ -14,9 +14,11 @@ async function open(width, height, touch = false) {
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
   })
+  // Allow time to decode the standalone art bundle on cold or busy machines.
+  p.setDefaultNavigationTimeout(60000)
   p.setDefaultTimeout(11000)
   await p.goto(target)
-  await p.waitForSelector('#loading', { state: 'hidden' })
+  await p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   await p.evaluate(() => document.fonts.ready)
   return p
 }
@@ -55,7 +57,7 @@ try {
   await p.keyboard.press('3')
   assert.equal(await p.locator('.selected').getAttribute('data-act'), 'weapon2')
   await p.reload()
-  await p.waitForSelector('#loading', { state: 'hidden' })
+  await p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.deepEqual((await saved()).built, ['lodge'])
   await follow()
   await title('Whisperwood')
@@ -93,7 +95,7 @@ try {
   await title('Town hearth')
   await action('rest')
   await p.reload()
-  await p.waitForSelector('#loading', { state: 'hidden' })
+  await p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   assert.equal((await saved()).realm.ranks.mill, 1)
   assert.equal((await saved()).bag.wood, stock + 4)
   await p.keyboard.press('j')
@@ -149,7 +151,7 @@ try {
   assert.equal((await saved()).war.active, 'vault')
   await snap('vault')
   await p.reload()
-  await p.waitForSelector('#loading', { state: 'hidden' })
+  await p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   await p.locator('#command:visible [data-act=council]').click()
   await title('Field orders')
   await action('withdraw')
@@ -173,7 +175,7 @@ try {
   }
   await p.addInitScript((state) => localStorage.setItem('emberfall:1', JSON.stringify(state)), s)
   await p.reload()
-  await p.waitForSelector('#loading', { state: 'hidden' })
+  await p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   await follow()
   await title('Captain Aster')
   await action('fight')
@@ -219,7 +221,7 @@ try {
     war: { ...newGame().war, active: 'redwall', roster: { guard: 2, bow: 1, medic: 1 } },
   })
   await mobile.reload()
-  await mobile.waitForSelector('#loading', { state: 'hidden' })
+  await mobile.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   await mobile.locator('[data-act="order"]').tap()
   assert.equal(await mobile.locator('#stance').innerText(), 'Charge')
   await mobile.setViewportSize({ width: 390, height: 844 })
@@ -236,7 +238,7 @@ try {
     war: { ...newGame().war, roster: { guard: 2, bow: 1, medic: 1 } },
   })
   await mobile.reload()
-  await mobile.waitForSelector('#loading', { state: 'hidden' })
+  await mobile.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   await mobile.locator('#realmnav [data-act="council"]').tap()
   await mobile.locator('[data-act=brief-eclipse]').tap()
   await mobile.locator('[data-act=march]').tap()
