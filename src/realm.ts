@@ -1,3 +1,4 @@
+import { ports, isPort, portIndex, portLock, portNames } from './ports.ts'
 import { areas, district, items, relations, spots, type Zone, type Cost, type District } from './world.ts'
 import { isCrown, crowns } from './world.ts'
 import { isKingdomZone } from './world.ts'
@@ -119,6 +120,7 @@ export function dawn(g: Game) {
 }
 export function locked(g: Game, z: Zone) {
   if (z === 'camp') return ''
+  if (isPort(z)) return portLock(g.s.flags, g.s.conquest.sea.terms, portIndex(z))
   if (!g.has('lodge')) return 'First build the hearth lodge in Briar Glen.'
   if (z === 'citadel' && !(g.has('south') && g.has('eastSeal'))) return 'Awaken both seals in Whisperwood.'
   if (z === 'sky' && !(g.has('maraThanks') && g.has('torThanks')))
@@ -130,11 +132,15 @@ export function travelRule(g: Game, z: Zone) {
   if (g.s.wave) return 'Leave by the southern gate to end the trial.'
   const seal = locked(g, z)
   if (seal) return seal
+  if (isPort(z) && g.s.realm.visited.includes(z)) return ''
+  if (isPort(z) && !relations[g.s.zone].includes(z))
+    return 'Reach a harbor at Briar Glen, Amber Coast or Stormhaven.'
   if (relations[g.s.zone].includes(z)) return ''
   if (g.has('tower') && g.s.realm.visited.includes(z)) return ''
   return 'Travel by a connecting road, or build a watchtower to revisit discovered lands.'
 }
-export const descriptions = {
+export const descriptions: Record<Zone, string> = {
+  ...portNames,
   reach: 'Navid’s water caravan is overdue. Ride to the last well and learn why the dead are marching.',
   grove:
     'The lanterns of Raincourt have gone out. A raven has stolen the night of the empress’s daughter’s birth.',
@@ -154,7 +160,7 @@ export const descriptions = {
   ashenmoor: 'The shadowed moors of Queen Morvane.',
   stormhaven: 'The storm-wracked coasts of Admiral Veya.',
 }
-export const chart: Record<Zone, number[]> = {
+export const chart: Record<Exclude<Zone, (typeof ports)[number]>, number[]> = {
   reach: [17, 84],
   grove: [50, 84],
   mere: [83, 84],

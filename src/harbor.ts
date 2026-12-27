@@ -1,3 +1,5 @@
+import { lighthouseLog, seaChart } from './archipelago.ts'
+import { outer, ports, settledPort } from './ports.ts'
 import type { Game } from './game.ts'
 import { access, armySize, islands, seaModes, type Naval } from './sea.ts'
 import { beginRun } from './expedition.ts'
@@ -10,10 +12,22 @@ const price = (rank: number) => [35, 70, 120][rank]
 const actions = ['broadside', 'nav-pulse', 'nav-dodge', 'nav-drink', 'nav-order', 'nav-zoom', 'nav-harbor']
 const labels = ['Volley', 'Mortar', 'Ram', 'Repair', 'Orders', 'Zoom', 'Fleet']
 const keys = ['Space', 'Q', 'Shift', 'F', 'T', 'Y', 'F2']
-export const helm = `<div id="navhud"><div id="sea-info" class="frame"><strong></strong><div></div><meter min="0" max="1" aria-label="Hull"></meter><small></small></div>
+export const helm = `<div id="navhud"><button class="frame" id="nav-extra" hidden></button><div id="sea-info" class="frame"><strong></strong><div></div><meter min="0" max="1" aria-label="Hull"></meter><small></small></div>
 <div id="helms">${actions.map((id, i) => `<button class="frame" data-act="${id}">${labels[i]}<small>${keys[i]}</small></button>`).join('')}</div></div>`
 export function updateHelm(n: Naval) {
   const info = document.getElementById('sea-info')!
+  const extra = document.getElementById('nav-extra')! as HTMLButtonElement
+  extra.hidden = !n.grandFleet && !n.passage
+  const prompt = n.grandFleet
+    ? n.salvo > 0
+      ? 'Broadside · ' + Math.ceil(n.salvo) + 's'
+      : 'Broadside · V'
+    : n.dock
+      ? 'Dock · ' + n.dock.name
+      : 'Set course'
+  if (extra.textContent !== prompt) extra.textContent = prompt
+  extra.dataset.act = n.grandFleet ? 'nav-rally' : n.dock ? 'nav-interact' : 'nav-harbor'
+  extra.disabled = n.grandFleet && n.salvo > 0
   const set = (el: Element, text: string) => {
     if (el.textContent !== text) el.textContent = text
   }
@@ -24,7 +38,7 @@ export function updateHelm(n: Naval) {
   const compass = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][(Math.round((n.wind * 4) / Math.PI) + 8) % 8]
   set(
     info.children[3],
-    `Wind ${compass}  ·  ${n.foe.length} hostile${n.foe.length === 1 ? '' : 's'}${n.merchant ? '  ·  Cargo ' + Math.min(100, Math.floor((n.merchant.x - 480) / 22.7)) + '%' : n.index === 2 ? '  ·  Wave ' + n.wave + '/2' : ''}`,
+    `Wind ${compass}  ·  ${n.foe.length} hostile${n.foe.length === 1 ? '' : 's'}${n.merchant ? '  ·  Cargo ' + Math.min(100, Math.floor((n.merchant.x - 480) / 22.7)) + '%' : (n.grandFleet && n.index === 0) || (!n.grandFleet && n.index === 2) ? '  ·  Wave ' + n.wave + '/2' : ''}`,
   )
   const buttons = document.querySelectorAll('#helms small')
   ;[b.cd, n.mortar, n.boostCd].forEach((cd, i) => set(buttons[i], cd > 0 ? Math.ceil(cd) + 's' : keys[i]))
@@ -159,6 +173,20 @@ export function harborPanel(
     n = s.chapter[i],
     term = s.terms[i]
   const sea = g.grand?.naval
+  if (sea?.passage)
+    return show(
+      'The Open Sea',
+      `<p>Choose a heading. Steer with WASD or drag. When you reach the lights, tap Dock or press E to go ashore.</p>${seaChart(g, true)}<p>Raise Nacreon through the first three treaties. Find Halcyon by bringing the song home and settling the three eastern ports.</p>`,
+      button('back', 'Resume') + button('course-8', 'Briar Glen') + button('sea-leave', 'Withdraw'),
+      'Sea chart',
+    )
+  if (sea?.grandFleet)
+    return show(
+      sea.title,
+      `<p>${outer[sea.index].message}</p><b>${sea.objective}</b><p>V orders a coordinated broadside every eleven seconds. ${guide}</p>`,
+      button('back', 'Resume') + button('sea-leave', 'Withdraw'),
+      'The Last Lighthouse',
+    )
   if (sea)
     return show(
       k.missions[0],
@@ -243,8 +271,12 @@ export function harborPanel(
           ? 'Tap a ship to fire. Space volleys · Q mortar · Shift ram · F repair · T escorts'
           : ''
   show(
-    'Tides of Dominion',
-    `<div class="ports"><nav>${tabs}</nav>
+    'The Open Sea',
+    `<div class="ports">
+ <div class="chart-title"><strong>The Last Lighthouse · ${ports.slice(4).filter((p) => settledPort(g.s.flags, p)).length}/4</strong>${button('ocean', 'Cast off', !!g.s.wave)}</div>
+ ${seaChart(g)}
+ ${lighthouseLog(g)}
+ <details class="tide-log" open><summary>Tides of Dominion · ${s.chapter.reduce((a, b) => a + b, 0)} / 12 missions</summary><nav>${tabs}</nav>
  ${s.dispatch ? '<strong class="dispatch">' + s.dispatch + '</strong>' : ''}
  <article style="background-image:linear-gradient(90deg,#05182ff5 20%,#062046bb 72%,#03152518),url('${asset('/art/tides.webp')}')">
  <div><small>${k.name} · ${k.queen}</small><h3>${title}</h3><p>${story}</p><b>${detail}</b></div>
@@ -261,10 +293,10 @@ export function harborPanel(
          .join('') + (s.chapter[j] === 3 ? '<p><b>' + isle.relic + '</b> · ' + isle.after + '</p>' : ''),
    )
    .join('')}</details>
- <details open><summary>Shipyard · ${g.s.bag.gold} gold</summary><div class="port-actions">${fleet}</div></details>
+ </details><details open><summary>Shipyard · ${g.s.bag.gold} gold</summary><div class="port-actions">${fleet}</div></details>
  ${replay ? '<details><summary>Replay victories</summary><div class="port-actions">' + replay + '</div></details>' : ''}
  <details><summary>Sailing controls</summary><p>${guide}</p></details></div>`,
     '',
-    'Harbor · ' + s.chapter.reduce((a, b) => a + b, 0) + ' / 12 quests',
+    'Harbor · ' + ports.filter((z) => g.s.realm.visited.includes(z)).length + ' / 8 shores discovered',
   )
 }

@@ -39,7 +39,7 @@ function answer(g, z) {
 }
 test('all royal roads lead both ways and quests grant one pact each across saves', () => {
   let g = ready()
-  assert.equal(Object.keys(areas).length, 16)
+  assert.equal(Object.keys(areas).length, 24)
   for (const z of crowns) {
     for (const k of relations[z]) {
       assert.ok(relations[k].includes(z))
@@ -119,7 +119,9 @@ function deploy(g, m) {
   assert.equal(g.battle.orderLabel, 'Charge')
 }
 for (const m of fronts)
-  test('full battle and commander with the starting company · ' + m, () => {
+  test('full battle and commander with the starting company · ' + m, (t) => {
+    // Exercise a full fight without depending on a lucky critical hit or a random phase change.
+    t.mock.method(Math, 'random', () => 0.5)
     const g = ready(),
       s = g.s
     if (m === 'eclipse') s.flags.push('won-dunes', 'won-pass', 'pact-grove', 'pact-mere', 'pact-reach')

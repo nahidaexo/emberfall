@@ -1,3 +1,4 @@
+import { isPort } from './ports.ts'
 import { seascape } from './ocean.ts'
 import { asset } from './assets.ts'
 import { type Point, clamp, pt, dist, step, dir, buildings } from './world.ts'
@@ -165,9 +166,12 @@ export class View {
       return ['landing', 'field'].includes(this.g.grand.run.mode)
         ? (landscape(this.g.grand.run.zone) ?? sheets.stormhaven)
         : ground(this.g.grand)
+
     if (!active && landscape(this.g.s.zone)) return landscape(this.g.s.zone)!
     if (pitched(active)) return sheets[theater[active]]
-    return active && active !== 'dawn' ? sheets[active] : sheets[this.g.s.zone]
+    if (active && active !== 'dawn') return sheets[active]
+    if (isPort(this.g.s.zone)) return landscape(this.g.s.zone)!
+    return sheets[this.g.s.zone]
   }
   camera() {
     const { p } = this.g,
@@ -243,6 +247,10 @@ export class View {
     c.fillText(t, x, y)
   }
   sprite(n: number, x: number, y: number, h: number, flip = false, shadow = true) {
+    if (n === 140) {
+      pose(this, 'armada', 3, x, y + (this.reduced ? 0 : Math.sin(this.g.time * 3) * 4), h)
+      return
+    }
     if (n === 136) {
       this.sprite(43, x, y, h)
       pose(this, 'riders', 8, x + 35, y + 9, 66, true)
@@ -337,6 +345,20 @@ export class View {
       c.lineWidth = 6
       c.strokeStyle = '#ffee81'
       c.stroke()
+      c.restore()
+    }
+    if (!this.reduced && dash > 0 && !this.g.mounted) {
+      const a = this.g.dashAngle
+      const range = Math.min(98, Math.max(0, 0.17 - dash) * 780)
+      c.save()
+      for (let j = 3; j >= 1; j--) {
+        const dx = x - (Math.cos(a) * range * j) / 3,
+          dy = y - (Math.sin(a) * range * j) / 3
+        c.globalAlpha = 0.38 - j * 0.09
+        this.sprite(70, dx, dy - 3, 81, Math.cos(a) < 0, false)
+        c.globalAlpha = 0.9 - j * 0.17
+        this.glint(dx + Math.sin(a) * j * 5, dy - 12 - j * 8, j + 2, '#8cfaff')
+      }
       c.restore()
     }
     if (this.g.parryTime > 0) {
@@ -729,7 +751,11 @@ export class View {
             }
             if (m.id === target) this.marker(x, y - h - 26, m.kind === 'speaker' || (n >= 10 && n < 18))
             else if (m.kind === 'letter') this.glint(x, y - h - 7, 6)
-            if (m.kind === 'event' || (m.kind === 'route' && dist(g.p, m) < 340))
+            if (
+              ['pier', 'evidence', 'portLord', 'vaultDoor'].includes(m.kind) ||
+              m.kind === 'event' ||
+              (m.kind === 'route' && dist(g.p, m) < 340)
+            )
               this.text(x, y + 16, m.name, '#ffe8a9', 16)
             if (over && dist(g.p, m) > 90 && !(m.kind === 'site' && n < 0))
               this.text(x, y - h - (m.id === target ? 58 : 15), m.name)

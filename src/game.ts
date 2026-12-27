@@ -1,3 +1,5 @@
+import { isPort, validPassage } from './ports.ts'
+import { populatePort, atPort, portGoal } from './archipelago.ts'
 import {
   areas,
   arrival,
@@ -80,6 +82,7 @@ export type Page =
   | 'host'
   | 'chronicles'
   | 'harbor'
+  | 'island'
   | 'homecoming'
   | 'conquest'
   | 'contracts'
@@ -220,6 +223,15 @@ export function readSave(raw: string | null): Save | null {
       !validRealm(s.realm) ||
       !validWar(s) ||
       !validConquest(s.conquest) ||
+      (s.conquest.run &&
+        !validPassage(
+          s.conquest.run.mode,
+          s.conquest.run.key,
+          s.conquest.run.zone,
+          s.flags,
+          s.zone,
+          s.conquest.sea.terms,
+        )) ||
       (s.conquest.run && (s.war.active || s.wave))
     )
       return null
@@ -353,6 +365,7 @@ export class Game {
   }
   get damage() {
     return (
+      (this.has('beacon-lit') ? 12 : 0) +
       (this.s.conquest.sea.chapter[3] === 3 ? 10 : 0) +
       (this.has('won-dawn') ? 6 : 0) +
       (this.has('won-pass') ? 5 : 0) +
@@ -412,6 +425,7 @@ export class Game {
       .concat(contractSpots(this))
       .filter((m) => {
         if (this.s.collected.includes(m.id) || !visible(this, m.id, m.kind)) return false
+        if (m.kind === 'evidence') return !this.has(m.id)
         if (m.kind === 'fox') return !this.has('pip')
         if (m.id === 'rescued') return !!this.s.boon
         if (m.id === 'elin') return !this.s.boon
@@ -426,6 +440,7 @@ export class Game {
   get objective(): string[] {
     if (this.grand) return this.grand.goal
     if (this.battle) return this.battle.goal
+    if (isPort(this.s.zone)) return portGoal(this)
     if (isKingdomZone(this.s.zone)) return contractTarget(this) ?? nextStory(this)!
     const c = this.s.zone === 'camp',
       w = this.s.zone === 'woods'
@@ -701,6 +716,12 @@ export class Game {
     if (dist(this.p, m) > 98) return
     this.stop()
     switch (m.kind) {
+      case 'pier':
+      case 'portLord':
+      case 'evidence':
+      case 'vaultDoor':
+        atPort(this, m)
+        break
       case 'pledge':
         royalAction(this, m)
         break
@@ -949,7 +970,8 @@ export class Game {
       if (this.s.war.stage === 2) this.open('victory')
       return
     }
-    if (frontier(this.s.zone)) populateLands(this)
+    if (isPort(this.s.zone)) populatePort(this)
+    else if (frontier(this.s.zone)) populateLands(this)
     else if (isKingdomZone(this.s.zone)) populateKingdom(this)
     else if (this.s.zone === 'woods') {
       this.spawn('wolf', 'elin-1', 416, 400)
@@ -1256,7 +1278,10 @@ export class Game {
       this.battle.defeated(f)
       return
     }
-    if (!this.s.wave && (this.s.zone === 'woods' || frontier(this.s.zone) || isKingdomZone(this.s.zone)))
+    if (
+      !this.s.wave &&
+      (this.s.zone === 'woods' || frontier(this.s.zone) || isKingdomZone(this.s.zone) || isPort(this.s.zone))
+    )
       this.s.dead.push(f.id)
     if (!this.s.wave && isBoss(f)) onKingdomKill(this, f)
     if (!this.s.wave && isBoss(f) && (isNew(f) || isKingdomZone(this.s.zone))) {

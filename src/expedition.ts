@@ -1,3 +1,4 @@
+import { validPassage, outer, ports } from './ports.ts'
 import type { Game, Enemy } from './game.ts'
 import { areas, dist, pt, kingdomZones, type KingdomZone, type Point, type Spot } from './world.ts'
 import {
@@ -33,6 +34,7 @@ export function beginRun(g: Game, mode: Run['mode'], zone: KingdomZone, key = ''
   if (mode === 'siege' && (k.status !== 'neutral' || !g.has(kingdoms[zone].boss))) return
   if (mode === 'defend' && g.s.conquest.threat !== zone) return
   if (mode === 'dungeon' && !Object.hasOwn(dungeonMeta, key)) return
+  if (!validPassage(mode, key, zone, g.s.flags, g.s.zone, g.s.conquest.sea.terms)) return
   if (maritime(mode)) {
     const i = Number(key),
       s = g.s.conquest.sea
@@ -87,7 +89,7 @@ export class Expedition {
     this.setup()
   }
   get dungeon() {
-    return this.run.mode === 'dungeon' || this.run.mode === 'delve'
+    return this.run.mode === 'dungeon' || this.run.mode === 'delve' || this.run.mode === 'vault'
   }
   get siege() {
     return this.run.mode === 'siege'
@@ -97,6 +99,9 @@ export class Expedition {
   }
   get title() {
     const r = this.run
+    if (r.mode === 'passage') return 'The Open Sea'
+    if (r.mode === 'flotilla') return outer[Number(r.key)].mission
+    if (r.mode === 'vault') return outer[Number(r.key)].dungeon
     if (maritime(r.mode))
       return r.mode === 'delve'
         ? this.isle.dungeon
@@ -225,7 +230,13 @@ export class Expedition {
       g.spawn(kind, id, x, y, m)
       g.foes.at(-1)!.active = true
     }
-    if (r.mode === 'naval') {
+    if (r.mode === 'passage' || r.mode === 'flotilla') {
+      g.mounted = false
+      this.naval = new Naval(g, Number(r.key), r.mode)
+      this.zoom = r.mode === 'flotilla'
+    } else if (r.mode === 'vault') {
+      this.delve = new Delve(g, 4 + Number(r.key), r.stage)
+    } else if (r.mode === 'naval') {
       g.mounted = false
       this.naval = new Naval(g, Number(r.key))
     } else if (r.mode === 'landing') {
@@ -278,6 +289,7 @@ export class Expedition {
           'Kera · I kept the bell quiet. Why did the children go on singing?',
           'Coraline · I promised them spring. I never said which year.',
           'Pelagos · You came for their names. Do you remember yours?',
+          ...outer.map((v) => v.challenge),
         ][this.delve.index],
       )
       g.noticeTime = 4
@@ -382,7 +394,7 @@ export class Expedition {
         ? 'The grain ship sank. Stay close and intercept its attackers.'
         : 'The flagship sank. Recover floating cargo to mend the hull.'
       this.leave()
-      this.g.open('harbor')
+      this.g.open(this.run.mode === 'flotilla' ? 'island' : 'harbor')
     }
   }
   update(dt: number) {
@@ -505,6 +517,25 @@ export class Expedition {
       c = s.conquest,
       r = this.run,
       k = c.kingdoms[r.zone]
+    if (r.mode === 'flotilla' || r.mode === 'vault') {
+      const k = outer[Number(r.key)],
+        fleet = r.mode === 'flotilla'
+      const id = (fleet ? 'fleet-' : 'depth-') + ports[4 + Number(r.key)]
+      const reward = fleet ? k.mission + ' · Sea lane secured' : k.relic + ' recovered'
+      if (!g.has(id)) {
+        g.flag(id)
+        g.earn(140)
+        s.bag.gold += 80
+        s.bag.potions += 3
+        c.essence += 4
+        journal(s, reward)
+      }
+      g.heal(g.maxHp)
+      this.leave(reward)
+      g.sound('reward')
+      if (fleet) g.open('island')
+      return
+    }
     let msg = this.title + ' won'
     if (maritime(r.mode)) {
       const i = Number(r.key),
@@ -524,7 +555,11 @@ export class Expedition {
         sea.dispatch += stage === 2 ? ' · ' + this.isle.relic : ' · 45 gold and 95 XP'
         journal(s, sea.dispatch)
       }
-      this.leave(sea.dispatch)
+      // A successful landing or dungeon exit leaves Rowan on that island.
+      if (r.mode === 'landing' || r.mode === 'delve') {
+        g.travel(ports[i])
+        g.tell(sea.dispatch)
+      } else this.leave(sea.dispatch)
       g.open('harbor')
       g.sound('reward')
       return
@@ -560,7 +595,11 @@ export class Expedition {
   }
   leave(message = 'Withdrew to the road') {
     const g = this.g
-    g.travel(this.run.mode === 'field' || maritime(this.run.mode) ? g.s.zone : this.run.zone)
+    g.travel(
+      ['field', 'passage', 'flotilla', 'vault'].includes(this.run.mode) || maritime(this.run.mode)
+        ? g.s.zone
+        : this.run.zone,
+    )
     g.tell(message)
   }
 }

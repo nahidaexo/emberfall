@@ -1,3 +1,7 @@
+import { ports, portNames, governors, outer, finding, type Port } from './ports.ts'
+function perPort<T>(f: (z: Port, i: number) => T) {
+  return Object.fromEntries(ports.map((z, i) => [z, f(z, i)])) as Record<Port, T>
+}
 export type Point = { x: number; y: number }
 export const areas = {
   camp: 'Briar Glen',
@@ -16,6 +20,7 @@ export const areas = {
   sylvaris: 'Sylvaris',
   ashenmoor: 'Ashenmoor',
   stormhaven: 'Stormhaven',
+  ...portNames,
 }
 export type Zone = keyof typeof areas
 export const kingdomZones = [
@@ -46,6 +51,7 @@ export const scale: Record<Zone, number> = {
   sylvaris: 2,
   ashenmoor: 2,
   stormhaven: 2,
+  ...perPort(() => 1.65),
 }
 export const district = ['mill', 'quarry', 'farm', 'market', 'barracks', 'castle'] as const
 export type District = (typeof district)[number]
@@ -67,14 +73,15 @@ export const arrival: Record<Zone, number[]> = {
   sylvaris: [768, 800],
   ashenmoor: [768, 800],
   stormhaven: [768, 800],
+  ...perPort(() => [768, 785]),
 }
 export const relations: Record<Zone, Zone[]> = {
-  camp: ['woods', 'citadel', 'town', 'coast'],
+  camp: ['woods', 'citadel', 'town', 'coast', ...ports],
   town: ['camp', 'coast', 'frost', 'sky', 'reach', 'grove', 'mere', 'valdoria', 'stormhaven'],
   reach: ['town', 'grove', 'mere'],
   grove: ['town', 'reach', 'mere'],
   mere: ['town', 'reach', 'grove'],
-  coast: ['town', 'camp', 'woods'],
+  coast: ['town', 'camp', 'woods', ...ports],
   frost: ['town', 'woods', 'sky'],
   sky: ['town', 'frost'],
   woods: ['camp', 'frost', 'coast', 'citadel'],
@@ -84,7 +91,8 @@ export const relations: Record<Zone, Zone[]> = {
   frostgard: ['valdoria', 'drakenshold'],
   sylvaris: ['ashenmoor', 'stormhaven'],
   ashenmoor: ['valdoria', 'drakenshold', 'sylvaris'],
-  stormhaven: ['town', 'sylvaris'],
+  stormhaven: ['town', 'sylvaris', ...ports],
+  ...perPort<Zone[]>((_z, i) => ['camp', 'coast', 'stormhaven', ports[(i + 1) % 8], ports[(i + 7) % 8]]),
 }
 export const items = ['wood', 'stone', 'herbs', 'gold', 'potions'] as const
 export type Item = (typeof items)[number]
@@ -116,6 +124,10 @@ export const dir = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 export const step = (p: Point, a: number, d: number) => pt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)
 export const clamp = (x: number, l: number, h: number) => Math.max(l, Math.min(h, x))
 export type SpotKind =
+  | 'pier'
+  | 'portLord'
+  | 'evidence'
+  | 'vaultDoor'
   | 'pledge'
   | 'post'
   | Building
@@ -166,6 +178,7 @@ const spots: Record<Zone, Spot[]> = {
   sylvaris: [],
   ashenmoor: [],
   stormhaven: [],
+  ...perPort<Spot[]>(() => []),
 }
 // Actors start at 10, terrain landmarks use their own artwork in the map.
 function add(
@@ -401,11 +414,70 @@ for (const z of kingdomZones) {
     add(z, 'dungeon', x, y, name, 48, 118, 'dg-' + id)
   })
 }
+// The docks open directly onto the same sea as the Harbor and atlas.
+add('camp', 'pier', 1140, 482, 'Harbor', 8, 80, 'pier')
+add('coast', 'pier', 774, 411, 'Harbor', 8, 80, 'pier')
+add('stormhaven', 'pier', 665, 784, 'Harbor', 8, 80, 'pier')
+for (const [i, z] of ports.entries()) {
+  const k = outer[i - 4]
+  const tokens =
+    k?.tokens ??
+    [
+      ['Brass tap', 'Wellhead', 'Stopcock'],
+      ['Fog bell', 'Watch bell', 'Wake bell'],
+      ['Elm', 'Cedar', 'Willow'],
+      ['Bow knot', 'Stern knot', 'Anchor knot'],
+    ][i]
+  add(z, 'pier', 768, 873, 'Cast off', 140, 88, 'pier')
+  add(z, 'portLord', 768, 548, governors[i], [120, 122, 123, 125, 52, 121, 54, 124][i], 96, 'port-' + z)
+  add(
+    z,
+    'vaultDoor',
+    773,
+    334,
+    k?.dungeon ?? ['Copper Wells', 'White Belfry', 'Orchard of Bones', 'Ninth Sound'][i],
+    48,
+    124,
+    'vault-' + z,
+  )
+  for (const [j, [x, y]] of [
+    [313, 466],
+    [1207, 637],
+    [1054, 388],
+  ].entries())
+    add(z, 'evidence', x, y, tokens[j], 104 + j, 74, finding(z, j))
+  add(z, 'fire', 600, 664, 'Travelers’ hearth', 46, 75, z + 'Hearth')
+  add(z, 'chest', 228, 670, 'Lost cargo', 7, 47, z + 'Cache')
+  resources(z, 'wood', [458, 728], [1255, 455])
+  resources(z, 'herbs', [518, 421], [1124, 739])
+  resources(z, 'stone', [900, 464], [428, 591])
+}
 export { spots }
 
 type Polygon = number[][]
 // Coordinates are in the 1536 x 1024 terrain atlases, measured at the actor's feet.
 const terrain: Record<Zone, Polygon[]> = {
+  ...perPort<Polygon[]>(() => [
+    [
+      [115, 481],
+      [224, 352],
+      [666, 345],
+      [768, 310],
+      [917, 343],
+      [1303, 352],
+      [1420, 486],
+      [1390, 634],
+      [1207, 747],
+      [900, 812],
+      [809, 835],
+      [809, 954],
+      [727, 954],
+      [727, 835],
+      [626, 807],
+      [330, 750],
+      [143, 638],
+    ],
+  ]),
   reach: [
     [
       [144, 515],

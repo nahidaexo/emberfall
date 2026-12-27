@@ -1,3 +1,4 @@
+import { colors, isPort, portIndex, settledPort } from './ports.ts'
 import type { View } from './render.ts'
 import { scale, spots, regionPoint, district, isKingdomZone, isCrown, crowns } from './world.ts'
 import { frontier, starOrder } from './realm.ts'
@@ -21,6 +22,29 @@ export function scenery(view: View, draws: DrawList) {
           Math.cos(t * speed + phase) < 0,
         ),
     ])
+  }
+  if (isPort(z)) {
+    const index = portIndex(z),
+      col = colors[index]
+    walk(60, 620, 591, 69, 81, 0.58, 2)
+    walk(61, 861, 720, 68, 86, 0.6, 4)
+    walk(103, 572, 483, 72, 66, 0.58, 1)
+    if (settledPort(g.s.flags, z) || g.s.conquest.sea.terms[index]) {
+      for (const x of [710, 830]) walk(80, x, 388, 76, 18, 0.51, 1)
+    }
+    for (const m of g.markers)
+      if (['evidence', 'vaultDoor', 'portLord'].includes(m.kind)) {
+        view.light(m.x, m.y - 33, 124, col + '72')
+        view.oval(m.x, m.y, 49 + Math.cos(t * 3) * 6, 18, col, 3)
+        for (let j = 0; j < 6; j++)
+          view.glint(m.x + Math.sin(j * 37 + t) * 44, m.y - ((j * 41 + t * 36) % 125), 3, col)
+      }
+    for (let i = 0; i < 140; i++) {
+      const x = (i * 137 + t * 16) % 2500,
+        y = 1417 + ((i * 37) % 270) + Math.sin(i + t * 3) * 8
+      if (Math.abs(x - 1267) > 89) view.oval(x, y, 7 + Math.sin(i + t) * 4, 1.8, '#daffff88')
+    }
+    return
   }
   if (isKingdomZone(z)) {
     walk(60, 638, 782, 65, 73, 0.46, 3)
@@ -157,6 +181,23 @@ export function weather(v: View) {
     z = g.s.zone
   if (v.reduced) return
   c.save()
+  if (isPort(z)) {
+    const index = portIndex(z)
+    for (let j = 0; j < 60; j++) {
+      const x = left + ((j * 311 + t * (18 + (j % 21)) + Math.sin(t + j) * 33 + vw) % vw)
+      const y = top + ((j * 143 + t * (26 + (j % 33))) % vh)
+      c.save()
+      c.translate(x, y)
+      c.rotate(t + j)
+      c.fillStyle = colors[index] + 'b0'
+      if (index === 1 || index === 4) v.glint(0, 0, 3 + Math.sin(t + j), colors[index])
+      else if (index === 5) v.glint(0, 0, 3 + Math.sin(t * 3 + j), '#ffbb6d')
+      else c.fillRect(-4, -1.6, 7, 3.2)
+      c.restore()
+    }
+    c.restore()
+    return
+  }
   if (isCrown(z)) {
     const sand = z === 'reach'
     for (let i = 0; i < (sand ? 85 : 57); i++) {

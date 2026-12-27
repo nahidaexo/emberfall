@@ -1,8 +1,14 @@
-# Emberfall · Tides of Dominion
+# Emberfall · The Last Lighthouse
 
 The king saved the valley from a wildfire by ringing a bell. The price was one voice from every home.
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
+
+**Version 1.6 · The Last Lighthouse** follows a paper boat back to a child who has erased her own name. Steer through the straits, walk ashore in eight island kingdoms and decide who gets to see the light.
+
+![The fleet opens fire in the strait of Halcyon](docs/lighthouse.webp)
+
+[Explore the islands](#the-last-lighthouse) · [Release notes](docs/CHANGELOG-v1.6.md)
 
 **Version 1.5 · Tides of Dominion** follows the echo of the Hollow Bell out to sea. Captain Mara heard a familiar lullaby below the wreck of the Wren. Now a drowned fleet off Stormhaven is singing it back.
 
@@ -44,9 +50,26 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
 
+## The Last Lighthouse
+
+Open **Harbor (F2)** or **Atlas (G)** and pick a port. Your crew sets a course on the open sea. Steer with movement keys or drag to take the helm. Pick a different destination in **Fleet** or tap the harbor lights. Use **E** or **Dock** near a pier to go ashore. Discovered ports become fast travel destinations. Choose **Cast off** to sail from a pier again.
+
+The islands bring the world to 24 regions. Meet each ruler, defeat the sentries and gather three clues. Tap the quest tracker to find the next lead. Finish the shore tales of Solcara, Skeld, Viridane and Nacreon for four pilots. Each brings an extra ship into the new battles.
+
+| Kingdom | Naval objective | Dungeon | Guardian |
+| --- | --- | --- | --- |
+| Vespera | Break two lines of cutters | Orrery of Ash | Astra |
+| Cinnabar | Destroy three coastal batteries | The Red Kiln | Ferrum |
+| Kestrel | Hunt two flagships | Shrine of Falling Paper | Sumi |
+| Halcyon | Defeat the admiral and his guard | The Last Lighthouse | Aureon |
+
+**Order a fleet broadside** with **V** every 11 seconds. Half the fleet targets your chosen ship while the rest spread their fire. Approach the north gate after victory. Recover the relic and return to the ruler. Annexation pays 24 gold each dawn. Autonomy supplies two tonics each dawn and another escort in fleet battles.
+
+Explore the first three eastern ports in any order. To find Halcyon, settle all three and bring Mara’s song home from Nacreon in **Tides of Dominion**. The light you choose at the end is permanent. Your earlier decision at the Hollow Bell and your treaties change the epilogue.
+
 ## Tides of Dominion
 
-Open **Harbor** with the anchor button or **F2**. The first three island kingdoms can be played in any order. For the fullest story, finish The Hollow Bell and meet Mara on Amber Coast first. You can also start at level one. The Harbor is accessible through the journal and the atlas. The island campaigns have their own sea chart and leave your mainland objectives intact.
+Open **Harbor** with the anchor button or **F2**. The first three island kingdoms can be played in any order. For the fullest story, finish The Hollow Bell and meet Mara on Amber Coast first. You can also start at level one. The Harbor is accessible through the journal and the atlas. Find the original sea battles and landings under **Tides of Dominion** in the Harbor. Your mainland objectives resume when you return.
 
 | Kingdom | Sea battle | Soldiers including reserves | Dungeon |
 | --- | --- | ---: | --- |
@@ -57,7 +80,7 @@ Open **Harbor** with the anchor button or **F2**. The first three island kingdom
 
 **At sea** steer with WASD, the arrow keys or a drag. Tap water to set a heading and tap an enemy to focus fire. Hold **Space** or **Volley** to keep shooting. Use **Q** for a mortar strike, **Shift** for a burst of speed and a ram, **F** for repairs, **T** for escort orders, and **Y** to zoom. Sail over chests to recover hull. Red rings mark incoming fire. Upgrade your hull, guns and escort count at the shipyard.
 
-**On shore** use **V** to rally and call in fire from the fleet. Blue rings mark friendly strikes. Use **T** for formations. In each dungeon, clear the watch, solve the lock, defeat the guardian and collect the relic. Tap the objective to pursue a foe or find the next puzzle marker.
+**On shore** a successful landing or dungeon exit places you on the island. During a landing use **V** to rally and call in fire from the fleet. Blue rings mark friendly strikes. Use **T** for formations. In each dungeon, clear the watch, solve the lock, defeat the guardian and collect the relic. Tap the objective to pursue a foe or find the next puzzle marker.
 
 **At the treaty table** annex a port for gold or offer a charter for supplies. The choice is permanent. Settle three ports to reveal Nacreon. Take the song home to Briar Glen after the last treaty. Reopen Mara’s log to read the completed chapters. Replays grant no second completion reward. Reloading during an expedition restarts the current battle or chamber.
 
@@ -220,13 +243,18 @@ The Age of Conquest uses `src/army.ts` for troops and orders, `src/expedition.ts
 
 Tides of Dominion adds `src/sea.ts` for fleet movement and combat, `src/harbor.ts` for the campaign and epilogue, `src/ocean.ts` for naval rendering and `src/delve.ts` for the island dungeons.
 
-Run `npm test` for simulation coverage of all six campaigns, including save migration, battlefield commands, contracts, bosses, siege checkpoints, and endings. With the dev server running on port 3000, run the browser checks in a second terminal.
+The Last Lighthouse adds `src/ports.ts` for the island stories and routes, and `src/archipelago.ts` for exploration, investigation and the final choice.
+
+Run `npm test` for simulation coverage of all seven campaigns, including save migration, battlefield commands, contracts, bosses, siege checkpoints, and endings. With the dev server running on port 3000, run the browser checks in a second terminal.
 
 ```sh
 npx playwright install chromium
 npm run e2e
 npm run e2e:conquest
 npm run e2e:tides
+npm run e2e:lighthouse
+npm run offline
+npm run e2e:offline
 npm run benchmark
 ```
 

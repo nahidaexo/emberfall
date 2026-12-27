@@ -1,3 +1,4 @@
+import { portIndex } from './ports.ts'
 import type { View } from './render.ts'
 import { bounds } from './poses.ts'
 import { kingdomZones, isKingdomZone } from './world.ts'
@@ -14,6 +15,9 @@ export const newArt: Record<string, HTMLImageElement> = Object.fromEntries(
     'depths0',
     'depths1',
     'isles',
+    'firstlight',
+    'farports',
+    'vaults',
     'tides',
     'bastion',
     'valdor',
@@ -28,10 +32,10 @@ const lands = ['valdor', 'draken', 'north', 'sylvan', 'moor', 'stormhaven']
 export function ground(e: Expedition) {
   if (e.naval) return newArt.tides
   if (!e.dungeon) return newArt.bastion
-  const key = e.delve ? 'isle-' + e.run.key : e.run.key
+  const key = e.delve ? 'isle-' + e.delve.index : e.run.key
   if (!crops.has(key)) {
     const n = e.delve ? e.delve.index : Object.keys(dungeonMeta).indexOf(key)
-    const img = e.delve ? newArt.isles : newArt['depths' + Math.floor(n / 4)],
+    const img = e.delve ? (n >= 4 ? newArt.vaults : newArt.isles) : newArt['depths' + Math.floor(n / 4)],
       c = document.createElement('canvas')
     c.width = img.naturalWidth / 2
     c.height = img.naturalHeight / 2
@@ -41,6 +45,18 @@ export function ground(e: Expedition) {
   return crops.get(key)!
 }
 export function landscape(z: string) {
+  const i = portIndex(z)
+  if (i >= 0) {
+    if (!crops.has(z)) {
+      const img = i >= 4 ? newArt.farports : newArt.firstlight,
+        c = document.createElement('canvas')
+      c.width = img.naturalWidth / 2
+      c.height = img.naturalHeight / 2
+      c.getContext('2d')!.drawImage(img, -(i % 2) * c.width, -(i % 4 >= 2 ? c.height : 0))
+      crops.set(z, c)
+    }
+    return crops.get(z)!
+  }
   return isKingdomZone(z) ? newArt[lands[kingdomZones.indexOf(z)]] : undefined
 }
 export function pose(
@@ -64,7 +80,7 @@ export function pose(
   c.restore()
 }
 const sequence =
-  'colossus ignaroth fenrath nythera hollow tempest varkos rimewraith eyes oracle malachar choir admiral abyssal duelist halberd cinder wyvern yeti valkyrie treant pixie ghoul necro raider siren _ _ brineclaw thunderwing coraline pelagos'.split(
+  'colossus ignaroth fenrath nythera hollow tempest varkos rimewraith eyes oracle malachar choir admiral abyssal duelist halberd cinder wyvern yeti valkyrie treant pixie ghoul necro raider siren _ _ brineclaw thunderwing coraline pelagos astrolabe crucible inkfox aureon'.split(
     ' ',
   )
 const colors = { storm: '#85d6ff', venom: '#acff77', flame: '#ff953c', frost: '#69fcff' }
@@ -77,25 +93,46 @@ export function newEnemy(v: View, f: Enemy, h: number) {
       v.glint(f.x + Math.cos(i * 8 + v.g.time * 3) * 30, f.y - ((v.g.time * 83 + i * 21) % 96), 4, col)
   }
   if (n < 0) return false
-  const key = n >= 28 ? 'seaLords' : 'legends' + Math.floor(n / 4),
+  const key = n >= 32 ? 'starLords' : n >= 28 ? 'seaLords' : 'legends' + Math.floor(n / 4),
     base = (n % 4) * 4,
     dir = Math.cos(f.look ?? Math.PI) > 0
   const t = v.reduced ? 0 : v.g.time
   const wind = f.wind > 0 ? 1 - f.wind / f.windMax : 0
-  const action = f.release > 0 ? Math.sin((f.release * Math.PI) / 0.33) : 0
+  const action = !v.reduced && f.release > 0 ? Math.sin((f.release * Math.PI) / 0.32) : 0
   const frame = base + (f.release > 0 ? 3 : f.wind > 0 ? 2 : Math.floor(f.stride / 28 + t * 1.65) % 2)
-  const rise = [1, 3, 5, 7, 8, 9, 11, 13, 17, 19, 21, 23, 25, 29, 30, 31].includes(n)
+  const rise = [1, 3, 5, 7, 8, 9, 11, 13, 17, 19, 21, 23, 25, 29, 30, 31, 32, 35].includes(n)
     ? 13 + Math.sin(t * 4 + n) * 8
     : Math.abs(Math.sin(f.stride / 18)) * 5
-  const x = f.x + (dir ? 1 : -1) * (action * 26 - wind * 10)
+  // Ease a charging enemy from its wind-up position into the strike.
+  const pull = v.reduced ? 0 : Math.max(0, (f.release - 0.2) / 0.12) ** 3
+  const x =
+    f.x +
+    (dir ? 1 : -1) * (action * 26 - (v.reduced ? 0 : wind * wind + pull) * 10) +
+    ((f.origin?.x ?? f.x) - f.x) * pull
+  const feet = f.y + ((f.origin?.y ?? f.y) - f.y) * pull
+  if (n >= 32) {
+    const col = pattern(f).color
+    if (!v.reduced)
+      for (let band = 0; band < 2; band++) {
+        const c = v.c
+        c.save()
+        c.translate(x, feet - 12)
+        c.scale(1, 0.37)
+        c.rotate((band ? -1 : 1) * t * (1 + wind * 2))
+        const r = h * (0.46 + 0.12 * band + 0.3 * action)
+        c.setLineDash([r * 0.32, r * 0.15])
+        v.oval(0, 0, r, r, col + 'bb', 4 + wind * 4)
+        c.restore()
+      }
+  }
   if (n >= 28) {
     const col = pattern(f).color
-    v.light(x, f.y - h * 0.33, h, col + '56')
+    v.light(x, feet - h * 0.33, h, col + '56')
     if (!v.reduced)
       for (let i = 0; i < 18; i++) {
         const a = i * 2.4 + t * 1.8,
           r = h * (0.46 + 0.21 * Math.sin(i * 4 + t * 2))
-        v.glint(x + Math.cos(a) * r, f.y - ((t * 57 + i * 37) % h) + Math.sin(a) * 22, 3 + wind * 5, col)
+        v.glint(x + Math.cos(a) * r, feet - ((t * 57 + i * 37) % h) + Math.sin(a) * 22, 3 + wind * 5, col)
       }
   }
   if (f.id === 'warden') {
@@ -115,6 +152,12 @@ export function newEnemy(v: View, f: Enemy, h: number) {
       }
   }
   v.c.save()
+  if (n >= 32 && action > 0.12) {
+    v.c.save()
+    v.c.globalAlpha = 0.24 * action
+    pose(v, key, frame, x + (dir ? -1 : 1) * h * 0.24 * action, feet - rise + 8, height, dir)
+    v.c.restore()
+  }
   if (f.hurt > 0) v.c.filter = 'brightness(165%)'
   if (f.id === 'ruler')
     pose(v, 'royals', kingdomZones.indexOf(v.g.grand!.run.zone), x, f.y - rise, h * 0.78, dir, -action * 0.22)
@@ -124,7 +167,7 @@ export function newEnemy(v: View, f: Enemy, h: number) {
       key,
       frame,
       x,
-      f.y - rise,
+      feet - rise,
       height,
       dir,
       v.reduced ? 0 : Math.sin(t * 3 + n) * 0.028 + wind * 0.08 - action * 0.06,

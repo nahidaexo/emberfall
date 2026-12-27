@@ -1,3 +1,5 @@
+import { seaChart, watersAction, islandPanel } from './archipelago.ts'
+import { isPort } from './ports.ts'
 import { Anchor } from 'lucide'
 import { hearthSong, harborPanel, harborAction, helm, updateHelm } from './harbor.ts'
 import { courts } from './sun.ts'
@@ -376,6 +378,10 @@ export class UI {
     const go = (name = 'Continue', id = 'back') => action(id, name)
     const quote = (t: string) => `<p class="quote">“${t}”</p>`
     const supplies = `<div class="supplies">${items.map((k) => `<div>${art(itemArt[k], 42)}<b>${s.bag[k]}</b><small>${labels[k]}</small></div>`).join('')}</div>`
+    if (page === 'island') {
+      islandPanel(g, show, action)
+      return
+    }
     if (page === 'harbor') {
       harborPanel(g, show, action)
       return
@@ -396,8 +402,12 @@ export class UI {
         const selected = this.selection ?? s.zone
         const reason = travelRule(g, selected)
         const zones = Object.keys(areas) as Zone[]
-        const routes = relations[s.zone].map((z) => areas[z]).join(' · ')
+        const routes = relations[s.zone]
+          .filter((z) => !isPort(z))
+          .map((z) => areas[z])
+          .join(' · ')
         const pins = zones
+          .filter((z) => !isPort(z))
           .filter((z) => !isCrown(z) && !isKingdomZone(z))
           .map((z) => {
             const [x, y] = chart[z]
@@ -410,6 +420,7 @@ export class UI {
         show(
           'World atlas',
           `<div class="worldchart"><img alt="The seven lands of Emberfall" src="${asset('/art/atlas2.webp')}">${pins}</div>${kingdoms}
+          <div class="chart-title"><strong>The Open Sea</strong>${go('Cast off', 'ocean')}</div>${seaChart(g)}
           <div class="trip"><div><strong>${areas[selected]}</strong><p>${selected === s.zone ? 'Roads to ' + routes : reason || descriptions[selected]}</p></div>${selected === s.zone ? go('Local map', 'map') : action('go-' + selected, 'Travel', !!reason)}</div>`,
           go('Kingdom', 'kingdom') +
             go('Star Roads', 'roads') +
@@ -533,7 +544,10 @@ export class UI {
           quote('Row the river, row the foam. Leave one light to call me home.') +
             '<p>' +
             hearthSong(g) +
-            '</p>',
+            '</p>' +
+            (g.has('beacon-lit')
+              ? ''
+              : '<p>A week later the boat comes back against the current. Someone has drawn a star in the fold. Mara points to the observatory on Vespera.</p>'),
           go('Stay in Briar Glen') + go('Mara’s log', 'harbor'),
           'Tides of Dominion · Epilogue',
           50,
@@ -551,9 +565,13 @@ export class UI {
         show(
           'Bram',
           quote(line) +
-            (g.has('song-home')
-              ? '<p>Bram taps the rhythm of the sailors’ song on the handle of his hammer.</p>'
-              : '') +
+            (g.has('beacon-lit')
+              ? g.has('port-guide')
+                ? '<p>Bram has a crate of letters to deliver. On the top envelope, a child has written her own name in enormous capitals. MINA.</p>'
+                : '<p>Bram fits a false bottom to each fishing boat. “So there’s room for one more,” he says, and winks.</p>'
+              : g.has('song-home')
+                ? '<p>Bram taps the rhythm of the sailors’ song on the handle of his hammer.</p>'
+                : '') +
             (g.has('lodge')
               ? ''
               : '<p>Gather 6 timber and 4 stone from the glen, then open Build with B.</p>'),
@@ -846,7 +864,9 @@ export class UI {
       element('moves').hidden = !element('moves').hidden
       return
     }
-    if (id === 'harbor') g.open('harbor')
+    if (id === 'ocean' || id.startsWith('course-') || id.startsWith('port-') || id.startsWith('sail-'))
+      watersAction(g, id)
+    else if (id === 'harbor') g.open('harbor')
     else if (id.startsWith('sea-')) harborAction(g, id)
     else if (id.startsWith('ac-')) ageAction(g, id)
     else if (id.startsWith('pin-')) {

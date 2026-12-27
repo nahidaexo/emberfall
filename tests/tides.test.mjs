@@ -6,6 +6,7 @@ import { harborAction, homecoming, hearthSong, prologue } from '../src/harbor.ts
 import { beginRun } from '../src/expedition.ts'
 import { isBoss, pattern } from '../src/encounters.ts'
 import { conquestDawn } from '../src/conquest.ts'
+import { ports } from '../src/ports.ts'
 import { dist } from '../src/world.ts'
 
 function resume(g) {
@@ -56,6 +57,8 @@ test('all twelve objectives from a new voyage, including real ship combat, ralli
       g.update(1 / 30, 0, 0, true)
     }
     assert.equal(g.s.conquest.sea.chapter[i], 2, islands[i].name + ' ' + g.notice)
+    assert.equal(g.s.zone, ports[i])
+    assert.ok(g.s.realm.visited.includes(ports[i]))
     harborAction(g, 'sea-run-2')
     assert.ok(g.foes.length >= 5)
     for (const f of [...g.foes]) g.harm(f, f.hp, false)
@@ -77,6 +80,7 @@ test('all twelve objectives from a new voyage, including real ship combat, ralli
     follow(g)
     assert.equal(g.page, 'harbor')
     assert.equal(g.s.conquest.sea.chapter[i], 3)
+    assert.equal(g.s.zone, ports[i])
     harborAction(g, i % 2 ? 'sea-charter' : 'sea-annex')
     assert.equal(g.s.conquest.sea.terms[i], i % 2 ? 'charter' : 'annex')
     g = resume(g)

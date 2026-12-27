@@ -1,3 +1,4 @@
+import { berths, portLock, colors } from './ports.ts'
 import { pose } from './ageView.ts'
 import type { View } from './render.ts'
 import type { Naval, Ship } from './sea.ts'
@@ -99,6 +100,52 @@ export function seascape(v: View, n: Naval) {
     }
     c.restore()
   }
+  if (n.passage) {
+    c.save()
+    c.setLineDash([11, 16])
+    c.lineWidth = 4
+    c.lineDashOffset = -t * 29
+    for (const [i, j] of [
+      [8, 0],
+      [8, 1],
+      [0, 3],
+      [0, 2],
+      [1, 2],
+      [1, 4],
+      [2, 3],
+      [2, 4],
+      [2, 5],
+      [4, 5],
+      [5, 7],
+      [7, 6],
+      [3, 6],
+      [6, 2],
+    ]) {
+      c.strokeStyle = '#a0ecff57'
+      c.beginPath()
+      c.moveTo(berths[i].x, berths[i].y)
+      c.lineTo(berths[j].x, berths[j].y)
+      c.stroke()
+    }
+    if (n.destination) {
+      c.strokeStyle = '#ffeb98'
+      c.lineWidth = 5
+      c.beginPath()
+      c.moveTo(h.x, h.y)
+      c.lineTo(n.destination.x, n.destination.y)
+      c.stroke()
+    }
+    c.restore()
+    for (const p of berths) {
+      const locked = portLock(n.g.s.flags, n.fleet.terms, p.i)
+      const color = locked ? '#abaec6' : (colors[p.i] ?? gold)
+      v.light(p.x, p.y - 32, 206, color + '8a')
+      v.oval(p.x, p.y, 169 + Math.sin(t * 2 + p.i) * 10, 77, color + 'cc', 4)
+      pose(v, 'armada', [8, 9, 8, 11, 9, 11, 8, 9, 11][p.i], p.x, p.y + 8, 172)
+      v.text(p.x, p.y - 204, (locked ? '× ' : '') + p.name, color, 33)
+      if (!locked) v.glint(p.x, p.y - 163, 11 + Math.sin(t * 3) * 5, color)
+    }
+  }
   n.rocks.forEach((p, i) => {
     v.light(p.x, p.y, 218, '#2cffe092')
     v.oval(p.x, p.y, 135 + Math.cos(t * 2 + i) * 6, 66, '#b6fcff8c', 4)
@@ -159,10 +206,25 @@ export function seascape(v: View, n: Naval) {
       }
     }
   }
+  if (n.grandFleet && n.salvo > 9.6 && !v.reduced) {
+    const q = (11 - n.salvo) / 1.4
+    c.save()
+    c.globalAlpha = 1 - q
+    for (let j = 0; j < 2; j++) {
+      const radius = 85 + q * 470 + j * 24
+      v.oval(h.x, h.y, radius, radius * 0.56, j ? '#fff1a1' : '#fffce4', 6 - j * 3)
+    }
+    c.restore()
+  }
   for (const b of [...n.boats].sort((a, b) => a.y - b.y)) vessel(v, n, b, t)
   for (const s of n.shots) {
     const q = (s.time - s.delay) / s.life
     if (q < 0) continue
+    if (n.grandFleet && s.r === 121 && q < 0.25 && !v.reduced) {
+      const flash = 1 - q * 4
+      v.light(s.x, s.y - 35, 136 * flash, '#fff29cde')
+      v.glint(s.x, s.y - 35, 24 * flash, '#fffbed')
+    }
     for (let j = v.reduced ? 0 : 7; j >= 0; j--) {
       const z = Math.max(0, q - j * 0.016),
         x = s.x + (s.to.x - s.x) * z,
@@ -197,7 +259,7 @@ export function seascape(v: View, n: Naval) {
     }
   }
   c.globalAlpha = 1
-  const goal = n.target ?? n.merchant
+  const goal = n.destination ?? n.target ?? n.merchant
   if (goal) {
     const x = clamp(goal.x, v.left + 58, v.left + v.vw - 58),
       y = clamp(goal.y, v.top + 108, v.top + v.vh - 145)
@@ -205,7 +267,7 @@ export function seascape(v: View, n: Naval) {
       c.save()
       c.translate(x, y)
       c.rotate(dir({ x, y }, goal))
-      c.fillStyle = goal.red ? red : gold
+      c.fillStyle = 'red' in goal && goal.red ? red : gold
       c.strokeStyle = '#17213e'
       c.lineWidth = 5
       c.beginPath()
@@ -218,6 +280,7 @@ export function seascape(v: View, n: Naval) {
       c.fill()
       c.restore()
     }
-    if (n.target && dist(h, goal) > 925) v.text(h.x, h.y + 70, Math.round(dist(h, goal)) + ' m', gold, 22)
+    if (!n.destination && n.target && dist(h, goal) > 925)
+      v.text(h.x, h.y + 70, Math.round(dist(h, goal)) + ' m', gold, 22)
   }
 }

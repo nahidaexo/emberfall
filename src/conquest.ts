@@ -1,3 +1,4 @@
+import { ports } from './ports.ts'
 import { newFleet, validFleet, maritime, islands, seaModes, access } from './sea.ts'
 // Emberfall v1.4 - conquest state, host armies, kingdoms, dungeons and side contracts.
 import type { Cost } from './world.ts'
@@ -314,7 +315,15 @@ export function hostPower(host: Record<string, number>, s: Save) {
 export const formations = ['line', 'wall', 'wedge', 'square', 'volley', 'flank', 'ambush', 'retreat'] as const
 export type Formation = (typeof formations)[number]
 export type Run = {
-  mode: (typeof seaModes)[number] | 'siege' | 'defend' | 'field' | 'dungeon'
+  crossing?: {
+    ships: { x: number; y: number; hp: number }[]
+    cargo: { x: number; y: number }[]
+    course: number
+    repairs: number
+    order: number
+  }
+  mode:
+    'passage' | 'flotilla' | 'vault' | (typeof seaModes)[number] | 'siege' | 'defend' | 'field' | 'dungeon'
   zone: KingdomZone
   key: string
   stage: number
@@ -497,10 +506,41 @@ export function validConquest(c: Conquest) {
     r &&
     (!isKingdomZone(r.zone) ||
       !num(r.stage) ||
-      !['field', 'siege', 'defend', 'dungeon', ...seaModes].includes(r.mode) ||
+      !['field', 'siege', 'defend', 'dungeon', 'passage', 'flotilla', 'vault', ...seaModes].includes(
+        r.mode,
+      ) ||
       (r.mode === 'dungeon' ? !Object.hasOwn(dungeonMeta, r.key) || r.stage > 4 : r.stage > 5))
   )
     return false
+  if (
+    r &&
+    ((['passage', 'flotilla'].includes(r.mode) && r.stage !== 0) || (r.mode === 'vault' && r.stage > 2))
+  )
+    return false
+  if (r?.crossing !== undefined) {
+    const b = r.crossing
+    const onSea = (p: { x: number; y: number }) =>
+      Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 100 && p.x <= 3200 && p.y >= 100 && p.y <= 2100
+    if (
+      !b ||
+      r.mode !== 'passage' ||
+      !Number.isInteger(b.course) ||
+      b.course < -1 ||
+      b.course > 8 ||
+      !num(b.repairs) ||
+      b.repairs > 2 ||
+      !num(b.order) ||
+      b.order > 2 ||
+      !Array.isArray(b.ships) ||
+      b.ships.length !== 7 ||
+      !b.ships[0].hp ||
+      !b.ships.every((p) => onSea(p) && num(p.hp) && p.hp <= 530) ||
+      !Array.isArray(b.cargo) ||
+      b.cargo.length > 9 ||
+      !b.cargo.every(onSea)
+    )
+      return false
+  }
   if (r && maritime(r.mode)) {
     const i = Number(r.key)
     if (
@@ -871,6 +911,10 @@ export function conquestDawn(g: Game, days: number) {
     c = s.conquest
   for (let d = 0; d < Math.min(365, days); d++) {
     const day = g.dawnDay - days + d + 1
+    for (const z of ports.slice(4)) {
+      if (g.has('crown-' + z)) s.bag.gold += 24
+      if (g.has('free-' + z)) s.bag.potions += 2
+    }
     for (const treaty of c.sea.terms) {
       if (treaty === 'annex') s.bag.gold += 18
       if (treaty === 'charter') {

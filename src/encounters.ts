@@ -69,6 +69,10 @@ export const creatures = {
   },
   choir: { name: 'The Forgotten Choir', hp: 2600, speed: 70, hit: 30, range: 260, art: 101, h: 185 },
   admiral: { name: 'The Drowned Admiral', hp: 2500, speed: 110, hit: 29, range: 250, art: 102, h: 180 },
+  astrolabe: { name: 'Astra, Star Reader', hp: 980, speed: 104, hit: 15, range: 340, art: 108, h: 175 },
+  crucible: { name: 'Ferrum, the Forge', hp: 1280, speed: 127, hit: 18, range: 255, art: 109, h: 172 },
+  inkfox: { name: 'Sumi, the Unwritten', hp: 1550, speed: 152, hit: 19, range: 242, art: 110, h: 171 },
+  aureon: { name: 'Aureon of the Beacon', hp: 2650, speed: 124, hit: 26, range: 320, art: 111, h: 224 },
   brineclaw: {
     name: 'Brineclaw, Keeper of Wells',
     hp: 680,
@@ -111,6 +115,10 @@ export function isBoss(f: Enemy) {
     'malachar',
     'choir',
     'admiral',
+    'astrolabe',
+    'crucible',
+    'inkfox',
+    'aureon',
     'brineclaw',
     'thunderwing',
     'coraline',
@@ -334,6 +342,43 @@ export function pattern(f: Enemy) {
       if (f.turn % 3 === 0) charge = true
       else for (let j = -3; j <= 3; j++) circles.push(step(f.target, Math.PI / 2, j * 146))
       if (phase) fan(7, 0.27)
+      break
+    case 'astrolabe':
+      color = '#66d6ff'
+      for (let j = 0; j < 5; j++) {
+        const theta = j * Math.PI * 0.4 + f.turn
+        circles.push(step(f.target, theta, phase ? 157 : 214))
+        angles.push(theta, a + theta)
+      }
+      if (phase || f.turn % 2) circles.push(f.target)
+      break
+    case 'crucible':
+      color = '#ff7f35'
+      charge = f.turn % 3 !== 0
+      for (let j = -3; j <= 3; j++) {
+        circles.push(step(f.target, a + (charge ? 0 : Math.PI * 0.5), j * 128))
+        if (phase && !charge) circles.push(step(f.target, a, j * 128))
+      }
+      if (phase) fan(6, 0.49)
+      break
+    case 'inkfox':
+      color = '#ff8bce'
+      charge = f.turn % 2 === 1
+      for (let side of [-1, 1])
+        for (let j = 0; j <= 4; j++) circles.push(step(f.target, a + side * 0.84, j * 117))
+      if (!charge) fan(phase ? 15 : 9, 0.24)
+      else if (phase) ring(8)
+      break
+    case 'aureon':
+      color = '#6dffdf'
+      charge = f.turn % 4 === 0
+      for (let side of [-1, 1])
+        for (let j = 0; j <= 5; j++) {
+          const theta = a + side * (j * 0.34 + f.turn * 0.6)
+          circles.push(step(f.target, theta, j * 87))
+          angles.push(theta)
+        }
+      if (phase) fan(7, 0.22)
       break
     case 'brineclaw':
       color = '#ffa444'

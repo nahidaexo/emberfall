@@ -1,3 +1,4 @@
+import { outer } from './ports.ts'
 import type { Game, Page } from './game.ts'
 import { asset } from './assets.ts'
 import { kingdomZones, isKingdomZone, areas, type Cost } from './world.ts'
@@ -133,7 +134,9 @@ export function agePanel(
             (r.siege
               ? '<p>Ram blows hit hardest. A siege tower shields against oil. A trebuchet fires from the rear. Ladders give access to a shorter assault. Approach each defense and use E repeatedly. Defeat the royal guard, then hold the standard for four seconds.</p>'
               : r.delve
-                ? '<p>' + r.isle.tale[2] + ' Follow the objective and step clear of the red circles.</p>'
+                ? '<p>' +
+                  (r.run.mode === 'vault' ? outer[Number(r.run.key)].descent : r.isle.tale[2]) +
+                  ' Follow the objective and step clear of the red circles.</p>'
                 : r.run.mode === 'landing'
                   ? '<p>' + r.isle.tale[1] + ' Rally to call covering fire from Mara’s fleet.</p>'
                   : r.dungeon

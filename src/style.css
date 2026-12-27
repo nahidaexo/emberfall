@@ -2044,7 +2044,8 @@ dialog.wide header {
   filter: brightness(1.27);
 }
 #hud.sailing ~ #message {
-  bottom: 129px;
+  top: auto;
+  bottom: 111px;
 }
 .ports nav,
 .port-actions {
@@ -2197,7 +2198,7 @@ dialog.wide header {
     margin-top: 10px;
   }
   #hud.sailing ~ #message {
-    bottom: 145px;
+    bottom: 198px;
   }
   .ports article {
     padding: 11px;
@@ -2244,4 +2245,151 @@ dialog.wide header {
   #realmnav button[data-act='council'] span {
     display: none;
   }
+}
+
+.chart-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 9px 0;
+  color: #ffdda2;
+  font: 700 20px var(--pixel);
+}
+.chart-title .action {
+  flex: none;
+  padding: 6px 16px;
+}
+.sea-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 9px 0;
+}
+.sea-grid button {
+  min-width: 0;
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  height: 99px;
+  padding: 10px;
+  border: 1px solid var(--tint);
+  border-radius: 6px;
+  background: #0f1b2f;
+  text-align: left;
+}
+.sea-grid i,
+.port-scene i {
+  position: absolute;
+  inset: 0;
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+  z-index: -2;
+}
+.sea-grid i {
+  transition: transform 0.23s ease-out;
+}
+.sea-grid button:enabled:hover i {
+  transform: scale(1.12);
+}
+.sea-grid button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#05102404 12%, #030f23c9 67%, #020617f5);
+  z-index: -1;
+}
+.sea-grid button b,
+.ports .sea-grid button b {
+  color: var(--tint);
+  font: 700 19px var(--pixel);
+  text-shadow: 0 1px 4px #000;
+}
+.sea-grid small {
+  color: #eae7df;
+  font: 600 12px 'IBM Plex Sans';
+}
+.sea-grid button:disabled {
+  opacity: 0.72;
+  filter: grayscale(0.7);
+}
+.port-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 2.65;
+  margin: 10px 0 16px;
+  border: 1px solid #c59d6d;
+  border-radius: 7px;
+}
+.port-scene i {
+  inset: 0 0 -78%;
+}
+.ports p.chart-tip {
+  color: #bedbea;
+  font-size: 14px;
+}
+.ports .tide-log {
+  border-top: 1px solid #856444;
+}
+.tide-log nav {
+  margin-top: 10px;
+}
+#nav-extra {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  padding: 12px 18px;
+  color: #fff3a9;
+  border-color: #fae089;
+  background: linear-gradient(#205372, #10223a);
+}
+@media (max-width: 600px) {
+  .sea-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sea-grid button {
+    height: 72px;
+    padding: 6px 9px;
+  }
+  .sea-grid button b,
+  .ports .sea-grid button b {
+    font-size: 17px;
+  }
+  .chart-title {
+    font-size: 16px;
+  }
+  .chart-title .action {
+    padding: 6px 10px;
+  }
+  #nav-extra {
+    top: auto;
+    bottom: 140px;
+    right: 11px;
+    font-size: 16px;
+  }
+  #sea-info {
+    max-width: 94vw;
+  }
+}
+@media (max-height: 480px) {
+  #nav-extra {
+    bottom: auto;
+    top: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sea-grid i {
+    transition: none;
+  }
+}
+
+:root {
+  --firstlight: url('/art/firstlight.webp');
+  --farports: url('/art/farports.webp');
 }

@@ -1,3 +1,4 @@
+import { berths, ports, portIndex, portLock, outer, portNames } from './ports.ts'
 import type { Game } from './game.ts'
 import { clamp, dir, dist, pt, step, type Point } from './world.ts'
 
@@ -70,7 +71,7 @@ export const islands = [
     relic: 'Pearl of Names',
     missions: ['The black flagship', 'Eight hundred banners', 'The ninth sound'],
     tale: [
-      'Mara sings both verses and reads the names. The Lantern draws a circle of light on the sea. A black flagship circles it like a hand on a clock. Sink the flagship and the island will rise.',
+      'Mara sings both verses and reads the names. The Lantern reveals Nacreon. A black flagship circles its harbor like the hand of a clock. Sink it to open the channel for the army.',
       'Every soldier on this shore wears the name of someone swept out to sea. Break the keeper’s army and give those names back.',
       'A serpent has been humming the names to keep the drowned asleep. Carry the three echoes into the center seal and hear the last name.',
     ],
@@ -163,10 +164,63 @@ export class Naval {
   mortar = 0
   repairs = 2
   wave = 1
+  passage = false
+  grandFleet = false
+  salvo = 0
+  destination?: (typeof berths)[number]
+  get dock() {
+    return this.passage ? this.g.nearest(berths, 210, this.hero) : undefined
+  }
+  private checkpoint() {
+    const r = this.g.s.conquest.run
+    if (r?.mode !== 'passage' || !this.hero.hp) return
+    r.crossing = {
+      ships: this.boats.map(({ x, y, hp }) => ({ x, y, hp })),
+      cargo: this.drops.map(({ x, y }) => ({ x, y })),
+      course: this.destination?.i ?? -1,
+      repairs: this.repairs,
+      order: this.order,
+    }
+  }
+  chart(i: number) {
+    const berth = berths[i]
+    if (!this.passage || !berth) return false
+    const lock = portLock(this.g.s.flags, this.fleet.terms, i)
+    if (lock) {
+      this.g.tell(lock)
+      return false
+    }
+    this.destination = berth
+    this.helm = pt(berth.x, berth.y)
+    this.checkpoint()
+    return true
+  }
+  disembark() {
+    const b = this.dock
+    if (!b) {
+      this.g.tell('Steer closer to the lights of a harbor')
+      return
+    }
+    const lock = portLock(this.g.s.flags, this.fleet.terms, b.i)
+    if (lock) {
+      this.g.tell(lock)
+      return
+    }
+    if (b.i < 4) this.fleet.selected = b.i
+    this.g.travel(ports[b.i] ?? 'camp')
+  }
   get ward() {
-    return this.index === 3 && this.boats.some((b) => b.art === 7 && b.hp > 0)
+    return !this.grandFleet && this.index === 3 && this.boats.some((b) => b.art === 7 && b.hp > 0)
   }
   get objective() {
+    if (this.passage) {
+      const b = this.dock
+      if (b && (!this.destination || this.destination === b)) return 'E · Dock at ' + b.name
+      return this.destination
+        ? 'Bound for ' + this.destination.name + ' · ' + Math.round(dist(this.hero, this.destination)) + ' m'
+        : 'Tap a port or choose a course in Fleet'
+    }
+    if (this.grandFleet) return outer[this.index].objective
     if (this.ward) return 'Sink the two violet ward ships'
     if (this.index === 0 && !this.foe.length) return 'Guard the grain ship to the eastern lights'
     return islands[this.index].objective
@@ -185,6 +239,8 @@ export class Naval {
     return this.g.s.conquest.sea
   }
   get title() {
+    if (this.passage) return 'Open Sea'
+    if (this.grandFleet) return portNames[ports[this.index + 4]]
     return islands[this.index].name
   }
   get target() {
@@ -193,10 +249,50 @@ export class Naval {
       ? this.lock
       : this.g.nearest(candidates, Infinity, this.hero)
   }
-  constructor(g: Game, index: number) {
+  constructor(g: Game, index: number, mode = 'naval') {
     this.g = g
     this.index = index
     const s = this.fleet
+    if (mode === 'passage') {
+      this.passage = true
+      const b = berths[portIndex(g.s.zone)] ?? berths[8]
+      this.rocks = []
+      this.add(0, b.x, b.y, 350 + 60 * s.hull)
+      this.add(1, b.x - 104, b.y + 165, 145)
+      this.add(3, b.x + 123, b.y - 180, 151)
+      for (const [x, y] of [
+        [1230, 830],
+        [2170, 1340],
+        [2160, 782],
+        [1080, 1250],
+      ])
+        this.add(4, x, y, 124)
+      this.drops = [pt(1150, 560), pt(2130, 1020), pt(1890, 1555)]
+      const saved = g.s.conquest.run?.crossing
+      if (saved) {
+        saved.ships.forEach(({ x, y, hp }, i) =>
+          Object.assign(this.boats[i], { x, y, hp: Math.min(hp, this.boats[i].max) }),
+        )
+        this.drops = saved.cargo
+        this.repairs = saved.repairs
+        this.order = saved.order
+        if (saved.course >= 0) this.chart(saved.course)
+      }
+      g.s.hero = pt(this.hero.x, this.hero.y)
+      return
+    }
+    if (mode === 'flotilla') {
+      this.grandFleet = true
+      this.rocks = [pt(1540, 502), pt(1710, 1735)]
+      const allies = 8 + s.escorts + ports.filter((z) => g.has('watch-' + z) || g.has('free-' + z)).length
+      this.add(0, 1040, 1090, 460 + s.hull * 65 + (s.chapter[0] === 3 ? 40 : 0))
+      g.s.hero = pt(this.hero.x, this.hero.y)
+      for (let j = 0; j < allies; j++)
+        this.add(j % 3 ? 1 : 3, 750 - 203 * Math.floor(j / 7), 335 + (j % 7) * 250, 205)
+      this.repairs = s.chapter[2] === 3 ? 5 : 4
+      this.line()
+      return
+    }
     this.add(0, 974, 1090, 300 + 60 * s.hull + (s.chapter[0] === 3 ? 40 : 0))
     if (s.chapter[2] === 3) this.repairs++
     g.s.hero = pt(this.hero.x, this.hero.y)
@@ -212,6 +308,20 @@ export class Naval {
       for (let i = 0; i < 3; i++) if (s.terms[i] === 'charter') this.add(1, 380 + 185 * i, 580, 145)
     }
     this.armada()
+  }
+  private line() {
+    const i = this.index
+    const count = [14, 18, 21, 27][i]
+    for (let j = 0; j < count; j++) {
+      const boss = (i === 2 && (j === 3 || j === 5)) || (i === 3 && j === 4)
+      this.add(
+        boss ? 6 : i === 3 && j % 3 === 0 ? 7 : 4 + (j % 2),
+        1960 + Math.floor(j / 9) * 232 + (this.wave - 1) * 420,
+        282 + (j % 9) * 197,
+        boss ? (i === 3 ? 1170 : 630) : 122 + i * 9,
+      )
+    }
+    if (i === 1) for (const y of [525, 1070, 1615]) this.add(11, 2780, y, 430)
   }
   private add(art: number, x: number, y: number, hp: number) {
     const red = art >= 4
@@ -254,7 +364,7 @@ export class Naval {
     if (b.art === 6 && this.ward) return
     b.hp = Math.max(0, b.hp - n)
     b.flash = 0.19
-    if (b.art === 6 && this.wave === 1 && b.hp <= b.max / 2) {
+    if (!this.grandFleet && b.art === 6 && this.wave === 1 && b.hp <= b.max / 2) {
       this.wave = 2
       this.g.tell('Mara · Cut the violet threads binding the flagship!')
       for (const side of [-1, 1]) {
@@ -273,6 +383,14 @@ export class Naval {
     }
   }
   click(p: Point) {
+    if (this.passage) {
+      const berth = this.g.nearest(berths, 142, p)
+      if (berth) {
+        if (this.dock === berth) this.disembark()
+        else this.chart(berth.i)
+        return
+      }
+    }
     const t = this.g.nearest(
       this.foe.map((b) => ({ x: b.x, y: b.y - 47, b })),
       110,
@@ -287,10 +405,24 @@ export class Naval {
       this.fire()
       return
     }
+    this.destination = undefined
     this.helm = p
     inBounds(p)
   }
   command(id: string) {
+    if (id === 'interact' && this.passage) this.disembark()
+    if (id === 'rally' && this.grandFleet && this.salvo <= 0) {
+      const target = this.target
+      if (!target) return
+      const allies = this.boats.filter((b) => !b.red && b.hp > 0)
+      this.salvo = 11
+      for (const [j, b] of allies.entries()) {
+        const t = j % 2 === 0 ? target : this.foe[j % this.foe.length]
+        this.launch(b, t, 36, 121, false, 1.05, t, j * 0.052)
+      }
+      this.g.sound('rift')
+      this.g.tell('Fleet broadside · ' + allies.length + ' guns')
+    }
     if (id === 'attack') this.fire()
     if (id === 'pulse') this.fire(true)
     if (id === 'drink' && this.repairs > 0 && this.hero.hp < this.hero.max) {
@@ -316,7 +448,10 @@ export class Naval {
     }
     if (mortar) this.mortar = 6
     else b.cd = 1.06
-    const iron = this.index === 3 ? this.fleet.terms.slice(0, 3).filter((k) => k === 'annex').length : 0
+    const iron =
+      this.index === 3 || this.grandFleet
+        ? this.fleet.terms.slice(0, 3).filter((k) => k === 'annex').length
+        : 0
     const a = dir(b, t)
     for (let j = mortar ? 0 : -1; j <= (mortar ? 0 : 1); j++) {
       const p = step(b, a + Math.PI / 2, j * 42)
@@ -379,7 +514,11 @@ export class Naval {
     this.boostCd -= dt
     this.boost -= dt
     g.shake -= dt
-    if (x || y) this.helm = undefined
+    this.salvo -= dt
+    if (x || y) {
+      this.helm = undefined
+      this.destination = undefined
+    }
     if (this.helm) {
       if (dist(h, this.helm) < 42) this.helm = undefined
       else {
@@ -419,6 +558,7 @@ export class Naval {
       if (!target) continue
       const d = dist(b, target),
         fort = b.art === 11
+      if (this.passage && d > 720 && b.red) continue
       if (!fort) {
         const close = !b.red && this.order === 2 && dist(h, b) > 280
         const a = close
@@ -474,13 +614,26 @@ export class Naval {
       return false
     })
     if (!h.hp || this.merchant?.hp === 0) this.ended = 'lost'
-    else if (this.index === 2 && this.wave === 1 && !this.foe.length) {
+    else if (this.passage) return this.checkpoint()
+    else if (this.grandFleet) {
+      if (this.index === 0 && this.wave === 1 && !this.foe.length) {
+        this.wave++
+        this.line()
+        g.tell('Mara · Second line incoming!')
+      } else if (this.won) this.ended = 'won'
+    } else if (this.index === 2 && this.wave === 1 && !this.foe.length) {
       this.wave++
       this.armada()
       g.tell('Mara · They’re back! Look east!')
     } else if (this.won) this.ended = 'won'
   }
   get won() {
+    if (this.passage) return false
+    if (this.grandFleet) {
+      if (this.index === 1) return !this.foe.some((b) => b.art === 11)
+      if (this.index === 2) return !this.foe.some((b) => b.art === 6)
+      return (this.index !== 0 || this.wave === 2) && !this.foe.length
+    }
     if (this.index === 0) return !this.foe.length && this.merchant!.x >= 2750
     if (this.index === 1) return !this.foe.some((b) => b.art === 11)
     if (this.index === 3) return !this.foe.some((b) => b.art === 6)
