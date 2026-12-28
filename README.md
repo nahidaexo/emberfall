@@ -4,6 +4,8 @@ The king saved the valley from a wildfire by ringing a bell. The price was one v
 
 Play as Rowan, a traveler rebuilding a refuge in Briar Glen. A carpenter's missing daughter knows where the voices went. The knight guarding them knows your name.
 
+**Version 1.6.1 · The Night Ferry** continues the story after either lighthouse ending. Follow three distress lanterns through the shipping lanes or the hidden inlets. The seas now have directional cannon fire, moving reflections and a surf soundscape. [Start the rescue voyages](#the-night-ferry)
+
 **Version 1.6 · The Last Lighthouse** follows a paper boat back to a child who has erased her own name. Steer through the straits, walk ashore in eight island kingdoms and decide who gets to see the light.
 
 ![The fleet opens fire in the strait of Halcyon](docs/lighthouse.webp)
@@ -49,6 +51,14 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 2. Gather timber and stone from the sparkling piles. Build the hearth lodge to shelter the refugees and open the road east. Rest by the fire to replenish resources.
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
+
+## The Night Ferry
+
+After choosing the fate of the beacon, open **Harbor (F2)** and select **Follow the lantern**. You can also tap the marked skiff at sea. Pick up the passenger, protect your flagship and use **Dock (E)** at the marked destination. Your escorts switch to Guard on pickup. If you take the helm, open **Fleet** to set the course again. Your passenger and rescue destination survive a reload. Withdrawing or losing your flagship resets the current rescue.
+
+Mina’s public light leads to Solcara, Cinnabar and Halcyon. Her hidden signal leads to Skeld, Viridane and Kestrel. Each safe arrival pays 45 gold and 60 XP. Deliver all three passengers to earn an extra repair in every great fleet battle.
+
+Lighting changes with the hour in the forests and at sea. The new effects use Web Audio after your first interaction. Headphones make it easier to hear which side of the ship took a hit. The sound toggle also silences surf, footsteps, hoofbeats and signal bells. Reduced motion keeps the lantern markers still.
 
 ## The Last Lighthouse
 

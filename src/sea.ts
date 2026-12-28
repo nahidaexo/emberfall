@@ -1,3 +1,4 @@
+import { nextFerry, ferryDone, signal } from './ferry.ts'
 import { berths, ports, portIndex, portLock, outer, portNames } from './ports.ts'
 import type { Game } from './game.ts'
 import { clamp, dir, dist, pt, step, type Point } from './world.ts'
@@ -167,9 +168,12 @@ export class Naval {
   passage = false
   grandFleet = false
   salvo = 0
-  destination?: (typeof berths)[number]
+  destination?: Point & { i: number; name: string }
+  ferry?: ReturnType<typeof nextFerry>
+  aboard = false
   get dock() {
-    return this.passage ? this.g.nearest(berths, 210, this.hero) : undefined
+    const berth = this.passage ? this.g.nearest(berths, 210, this.hero) : undefined
+    return !this.aboard || this.ferry?.home === berth ? berth : undefined
   }
   private checkpoint() {
     const r = this.g.s.conquest.run
@@ -178,13 +182,18 @@ export class Naval {
       ships: this.boats.map(({ x, y, hp }) => ({ x, y, hp })),
       cargo: this.drops.map(({ x, y }) => ({ x, y })),
       course: this.destination?.i ?? -1,
+      passenger: this.aboard ? this.ferry?.id : undefined,
       repairs: this.repairs,
       order: this.order,
     }
   }
   chart(i: number) {
-    const berth = berths[i]
+    const berth = i === signal ? (this.aboard ? this.ferry?.home : this.ferry) : berths[i]
     if (!this.passage || !berth) return false
+    if (this.aboard && berth !== this.ferry?.home) {
+      this.g.tell('Deliver your passenger or withdraw in Fleet')
+      return false
+    }
     const lock = portLock(this.g.s.flags, this.fleet.terms, i)
     if (lock) {
       this.g.tell(lock)
@@ -207,7 +216,16 @@ export class Naval {
       return
     }
     if (b.i < 4) this.fleet.selected = b.i
-    this.g.travel(ports[b.i] ?? 'camp')
+    const g = this.g
+    const rescued = this.aboard && !!this.ferry && this.ferry.home === b && !g.has(this.ferry.id)
+    if (rescued && this.ferry) {
+      g.flag(this.ferry.id)
+      g.s.bag.gold += 45
+      g.earn(60)
+    }
+    g.travel(ports[b.i] ?? 'camp')
+    g.spatialSound('dock')
+    if (rescued) g.open('harbor')
   }
   get ward() {
     return !this.grandFleet && this.index === 3 && this.boats.some((b) => b.art === 7 && b.hp > 0)
@@ -216,6 +234,9 @@ export class Naval {
     if (this.passage) {
       const b = this.dock
       if (b && (!this.destination || this.destination === b)) return 'E · Dock at ' + b.name
+      if (this.aboard && this.ferry) return this.ferry.name + ' aboard · Dock at ' + this.ferry.home.name
+      if (this.destination?.i === signal)
+        return 'Rescue ' + this.destination.name + ' · ' + Math.round(dist(this.hero, this.destination)) + ' m'
       return this.destination
         ? 'Bound for ' + this.destination.name + ' · ' + Math.round(dist(this.hero, this.destination)) + ' m'
         : 'Tap a port or choose a course in Fleet'
@@ -255,6 +276,7 @@ export class Naval {
     const s = this.fleet
     if (mode === 'passage') {
       this.passage = true
+      this.ferry = nextFerry(g.s.flags)
       const b = berths[portIndex(g.s.zone)] ?? berths[8]
       this.rocks = []
       this.add(0, b.x, b.y, 350 + 60 * s.hull)
@@ -274,6 +296,7 @@ export class Naval {
           Object.assign(this.boats[i], { x, y, hp: Math.min(hp, this.boats[i].max) }),
         )
         this.drops = saved.cargo
+        this.aboard = !!this.ferry && saved.passenger === this.ferry.id
         this.repairs = saved.repairs
         this.order = saved.order
         if (saved.course >= 0) this.chart(saved.course)
@@ -289,7 +312,7 @@ export class Naval {
       g.s.hero = pt(this.hero.x, this.hero.y)
       for (let j = 0; j < allies; j++)
         this.add(j % 3 ? 1 : 3, 750 - 203 * Math.floor(j / 7), 335 + (j % 7) * 250, 205)
-      this.repairs = s.chapter[2] === 3 ? 5 : 4
+      this.repairs = (s.chapter[2] === 3 ? 5 : 4) + Number(ferryDone(g.s.flags))
       this.line()
       return
     }
@@ -379,11 +402,15 @@ export class Naval {
     }
     if (b === this.hero || !b.hp) {
       this.g.shake = 0.16
-      this.g.sound('strike')
+      this.g.spatialSound(b.hp ? 'hit' : 'sink', b.x - this.hero.x, dist(b, this.hero))
     }
   }
   click(p: Point) {
     if (this.passage) {
+      if (this.ferry && !this.aboard && dist(this.ferry, p) < 130) {
+        this.chart(signal)
+        return
+      }
       const berth = this.g.nearest(berths, 142, p)
       if (berth) {
         if (this.dock === berth) this.disembark()
@@ -405,7 +432,7 @@ export class Naval {
       this.fire()
       return
     }
-    this.destination = undefined
+    if (!this.aboard && this.destination?.i !== signal) this.destination = undefined
     this.helm = p
     inBounds(p)
   }
@@ -420,7 +447,7 @@ export class Naval {
         const t = j % 2 === 0 ? target : this.foe[j % this.foe.length]
         this.launch(b, t, 36, 121, false, 1.05, t, j * 0.052)
       }
-      this.g.sound('rift')
+      this.g.spatialSound('fleet')
       this.g.tell('Fleet broadside · ' + allies.length + ' guns')
     }
     if (id === 'attack') this.fire()
@@ -432,8 +459,8 @@ export class Naval {
     }
     if (id === 'dodge' && this.boostCd <= 0) {
       this.boost = 1
+      this.g.spatialSound('boost')
       this.boostCd = this.fleet.chapter[1] === 3 ? 4 : 6
-      this.g.sound('rift')
     }
     if (id === 'order') this.order = (this.order + 1) % 3
     if (id === 'track' && this.target) this.helm = pt(this.target.x, this.target.y)
@@ -467,7 +494,7 @@ export class Naval {
         (j + 1) * 0.07,
       )
     }
-    this.g.sound(mortar ? 'rift' : 'sword')
+    this.g.spatialSound(mortar ? 'mortar' : 'volley')
   }
   private launch(
     from: Point,
@@ -517,7 +544,7 @@ export class Naval {
     this.salvo -= dt
     if (x || y) {
       this.helm = undefined
-      this.destination = undefined
+      if (this.destination?.i !== signal && !this.aboard) this.destination = undefined
     }
     if (this.helm) {
       if (dist(h, this.helm) < 42) this.helm = undefined
@@ -604,6 +631,7 @@ export class Naval {
           hit = true
         }
       this.splash(s.to, s.r * 0.7, hit)
+      if (!hit && dist(h, s.to) < 850) g.spatialSound('spray', s.to.x - h.x, dist(h, s.to))
     }
     this.shots = this.shots.filter((s) => s.time < s.life + s.delay)
     this.debris = this.debris.filter((s) => (s.time += dt) < 0.73)
@@ -614,7 +642,17 @@ export class Naval {
       return false
     })
     if (!h.hp || this.merchant?.hp === 0) this.ended = 'lost'
-    else if (this.passage) return this.checkpoint()
+    else if (this.passage) {
+      if (this.ferry && !this.aboard && this.destination === this.ferry && dist(h, this.ferry) < 120) {
+        this.aboard = true
+        this.chart(this.ferry.home.i)
+        this.order = 2
+        g.spatialSound('rescue')
+        g.tell(this.ferry.name + ' aboard · Escorts guarding · Head to ' + this.ferry.home.name)
+        this.checkpoint()
+        g.changed()
+      } else this.checkpoint()
+    }
     else if (this.grandFleet) {
       if (this.index === 0 && this.wave === 1 && !this.foe.length) {
         this.wave++

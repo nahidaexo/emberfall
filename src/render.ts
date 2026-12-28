@@ -365,6 +365,20 @@ export class View {
       this.oval(x, y - 37, 53, 55, '#63eefe55')
       this.oval(x, y - 37, 53, 55, '#b7fbff', 4)
       this.glint(x + 35, y - 76, 12)
+      if (!this.reduced) {
+        const a = (0.34 - this.g.parryTime) * 11
+        c.save()
+        c.strokeStyle = '#ddffff'
+        c.lineWidth = 3
+        for (let i = 0; i < 3; i++) {
+          const angle = a + (i * tau) / 3
+          c.beginPath()
+          c.arc(x, y - 37, 60, angle - 0.95, angle)
+          c.stroke()
+          this.glint(x + 60 * Math.cos(angle), y - 37 + 60 * Math.sin(angle), 6, '#d9ffff')
+        }
+        c.restore()
+      }
     }
     if (this.g.counter > 0) {
       this.light(x, y - 34, 72, '#5fffee8f')
@@ -507,6 +521,58 @@ export class View {
     c.fillRect(f.x - w / 2 - 2, y - 2, w + 4, 10)
     c.fillStyle = '#ef5443'
     c.fillRect(f.x - w / 2, y, (w * f.hp) / f.max, 6)
+  }
+  // Pool light around real landmarks, and keep the combat warnings above it.
+  daylight(night: number) {
+    const { g, c, left, top, vw, vh } = this
+    const t = this.reduced ? 0 : g.time
+    const z = g.s.zone
+    if (g.grand || g.battle || z === 'citadel') return
+    const lowSun = Math.max(0, 1 - Math.abs(Math.abs(g.hour - 12) - 5) / 2.6)
+    const woods = z === 'camp' || z === 'woods' || z === 'grove' || z === 'sylvaris'
+    c.save()
+    if (night > 0) {
+      c.globalAlpha = night
+      for (const m of g.markers) {
+        if (!this.inFrame(m, 260)) continue
+        if (m.kind === 'pier' || m.kind === 'fire') {
+          const flicker = 9 * Math.sin(t * 5 + m.x) + 4 * Math.cos(t * 11)
+          this.light(m.x, m.y - 26, 190 + flicker, '#ffac4988')
+          this.light(m.x, m.y - 31, 65 + flicker, '#ffda7a70')
+        } else if (m.kind === 'vaultDoor') this.light(m.x, m.y - 51, 173, '#83b7ff72')
+      }
+    }
+    if (night < 1 && (woods || lowSun > 0)) {
+      c.globalAlpha = (1 - night) * (woods ? 0.62 + 0.38 * lowSun : lowSun)
+      const sunrise = g.hour < 12
+      const source = left + (sunrise ? 0 : vw)
+      const light = c.createLinearGradient(source, top, left + vw * 0.5, top + vh)
+      light.addColorStop(0, lowSun > 0.4 ? '#ffaf5362' : '#fff3af4c')
+      light.addColorStop(0.74, '#ffe59700')
+      c.fillStyle = light
+      c.fillRect(left, top, vw, vh)
+      if (woods) {
+        // Anchor the gaps in the canopy to world coordinates as the camera pans.
+        const shift = (sunrise ? 1 : -1) * 0.44
+        const y = top + vh
+        const rays = c.createLinearGradient(0, top, 0, y)
+        rays.addColorStop(0, '#fff8bd30')
+        rays.addColorStop(0.84, '#ffee9900')
+        c.fillStyle = rays
+        for (let j = 0; j < 10; j++) {
+          const x = j * 294 - 426 + 85 * Math.cos(j * 7) + 17 * Math.sin(t * 0.32 + j)
+          const w = 18 + (j * 57) % 106
+          c.beginPath()
+          c.moveTo(x + top * shift, top)
+          c.lineTo(x + top * shift + w, top)
+          c.lineTo(x + y * shift + w * 1.6, y)
+          c.lineTo(x + y * shift, y)
+          c.closePath()
+          c.fill()
+        }
+      }
+    }
+    c.restore()
   }
   ambient() {
     const g = this.g,
@@ -662,6 +728,7 @@ export class View {
       this.light(g.p.x, g.p.y, 200, '#ffe49346')
       if (zone === 'camp') this.light(486, 495, 281, '#ff911690')
     }
+    this.daylight(night)
     if (g.path.length && !g.intent) {
       const { x, y } = g.path[g.path.length - 1]
       this.oval(x, y, 18, 9, '#fff3bd', 2)

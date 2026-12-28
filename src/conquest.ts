@@ -318,6 +318,7 @@ export type Run = {
   crossing?: {
     ships: { x: number; y: number; hp: number }[]
     cargo: { x: number; y: number }[]
+    passenger?: string
     course: number
     repairs: number
     order: number
@@ -526,7 +527,8 @@ export function validConquest(c: Conquest) {
       r.mode !== 'passage' ||
       !Number.isInteger(b.course) ||
       b.course < -1 ||
-      b.course > 8 ||
+      b.course > 9 ||
+      (b.passenger !== undefined && typeof b.passenger !== 'string') ||
       !num(b.repairs) ||
       b.repairs > 2 ||
       !num(b.order) ||

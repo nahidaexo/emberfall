@@ -1,3 +1,4 @@
+import type { SpatialCue } from './soundscape.ts'
 import { isPort, validPassage } from './ports.ts'
 import { populatePort, atPort, portGoal } from './archipelago.ts'
 import {
@@ -321,6 +322,7 @@ export class Game {
   noticeTime = 0
   travelTo: Zone = 'camp'
   sound: (s: Cue) => void = () => {}
+  spatialSound: (id: SpatialCue, x?: number, distance?: number) => void = () => {}
   changed: () => void = () => {}
   constructor(save: Save = newGame()) {
     this.s = save
@@ -1217,7 +1219,7 @@ export class Game {
       this.float(this.p, 'Perfect dodge!', '#88fcff')
       this.effect('burst', this.p, '#92f8ff', 0.6, 83)
     }
-    this.sound('sword')
+    this.spatialSound('dodge', Math.cos(this.dashAngle) * 400)
   }
   strike(f: Enemy, n: number, stagger: boolean, index: number) {
     const b = bonus(this.s),
@@ -1320,6 +1322,7 @@ export class Game {
       this.invul = 0.45
       this.attackCd = 0
       this.energy = Math.min(100, this.energy + 25)
+      this.spatialSound('parry', from.x - this.p.x)
       this.float(this.p, 'Riposte!', '#9bffff')
       this.effect('burst', this.p, '#fff5a7', 0.42, 128)
       this.sound('reward')
@@ -1476,9 +1479,12 @@ export class Game {
           this.move(this.p, this.face, next ? Math.min(speed, dist(this.p, next)) : speed)
           const moved = dist(start, this.p)
           if (Math.floor(this.stride / 34) !== Math.floor((this.stride + moved) / 34)) {
+            const right = Math.floor(this.stride / 34) % 2
+            const hard = this.grand?.dungeon || isPort(this.s.zone) || this.s.zone === 'citadel'
+            this.spatialSound(this.mounted ? 'hoof' : hard ? 'gravel' : 'boot', right ? 155 : -155)
             const foot = step(
               start,
-              this.face + ((Math.floor(this.stride / 34) % 2 ? 1 : -1) * Math.PI) / 2,
+              this.face + ((right ? 1 : -1) * Math.PI) / 2,
               7,
             )
             this.effect(

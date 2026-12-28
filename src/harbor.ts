@@ -1,3 +1,4 @@
+import { ferryLog, nextFerry, signal } from './ferry.ts'
 import { lighthouseLog, seaChart } from './archipelago.ts'
 import { outer, ports, settledPort } from './ports.ts'
 import type { Game } from './game.ts'
@@ -60,6 +61,11 @@ export function harborAction(g: Game, id: string) {
   if (g.battle || g.grand) return
   const [, verb, value] = id.split('-')
   const j = Number(value)
+  if (verb === 'ferry' && !g.s.wave && nextFerry(g.s.flags)) {
+    beginRun(g, 'passage', 'stormhaven')
+    ;(g as Game).grand?.naval?.chart(signal)
+    return
+  }
   if (verb === 'home' && s.terms[3] && !g.s.wave) {
     if (!g.has('song-home')) {
       g.flag('song-home')
@@ -173,10 +179,17 @@ export function harborPanel(
     n = s.chapter[i],
     term = s.terms[i]
   const sea = g.grand?.naval
+  if (sea?.passage && sea.aboard && sea.ferry)
+    return show(
+      'The Night Ferry',
+      ferryLog(g.s.flags, button('course-' + signal, 'Set course for ' + sea.ferry.home.name), true),
+      button('back', 'Resume') + button('sea-leave', 'Withdraw'),
+      'Passage · ' + sea.ferry.name + ' aboard',
+    )
   if (sea?.passage)
     return show(
       'The Open Sea',
-      `<p>Choose a heading. Steer with WASD or drag. When you reach the lights, tap Dock or press E to go ashore.</p>${seaChart(g, true)}<p>Raise Nacreon through the first three treaties. Find Halcyon by bringing the song home and settling the three eastern ports.</p>`,
+      `<p>Choose a heading. Steer with WASD or drag. When you reach the lights, tap Dock or press E to go ashore.</p>${ferryLog(g.s.flags, button('course-' + signal, 'Follow the lantern'))}${seaChart(g, true)}<p>Raise Nacreon through the first three treaties. Find Halcyon by bringing the song home and settling the three eastern ports.</p>`,
       button('back', 'Resume') + button('course-8', 'Briar Glen') + button('sea-leave', 'Withdraw'),
       'Sea chart',
     )
@@ -276,6 +289,7 @@ export function harborPanel(
  <div class="chart-title"><strong>The Last Lighthouse · ${ports.slice(4).filter((p) => settledPort(g.s.flags, p)).length}/4</strong>${button('ocean', 'Cast off', !!g.s.wave)}</div>
  ${seaChart(g)}
  ${lighthouseLog(g)}
+ ${ferryLog(g.s.flags, button('sea-ferry', 'Follow the lantern', !!g.s.wave))}
  <details class="tide-log" open><summary>Tides of Dominion · ${s.chapter.reduce((a, b) => a + b, 0)} / 12 missions</summary><nav>${tabs}</nav>
  ${s.dispatch ? '<strong class="dispatch">' + s.dispatch + '</strong>' : ''}
  <article style="background-image:linear-gradient(90deg,#05182ff5 20%,#062046bb 72%,#03152518),url('${asset('/art/tides.webp')}')">

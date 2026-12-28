@@ -7,7 +7,36 @@ import { clamp, dist, dir } from './world.ts'
 const blue = '#62edff',
   gold = '#ffe27c',
   red = '#ff7357'
-function vessel(v: View, n: Naval, b: Ship, t: number) {
+// Draw light on the water in separate ripples so the reflection moves with the swell.
+function lantern(v: View, x: number, y: number, t: number, color: string, size: number) {
+  const c = v.c
+  c.save()
+  v.light(x, y - 49, size, color + '79')
+  v.glint(x, y - 50, 9 + Math.sin(t * 3), '#fff8ce')
+  for (let i = 0; i < 10; i++) {
+    const a = i * 1.91 + t * 2.3 + x
+    c.globalAlpha = (1 - i / 11) * 0.66
+    v.oval(x + 11 * Math.sin(a), y + 6 + i * 8, (10 - i) * (2.6 + Math.cos(a)), 2.6, color)
+  }
+  c.restore()
+}
+function signalBoat(v: View, n: Naval, t: number) {
+  const f = n.ferry
+  if (!f || n.aboard) return
+  const { c } = v
+  const bob = v.reduced ? 0 : Math.sin(t * 2.7) * 5
+  c.save()
+  for (let j = 0; j < 2; j++) {
+    const wave = (t * 0.52 + j * 0.5) % 1
+    c.globalAlpha = 1 - wave
+    v.oval(f.x, f.y, 78 + 90 * wave, 35 + 43 * wave, '#ffe59a', 4)
+  }
+  c.restore()
+  pose(v, 'armada', 2, f.x, f.y + bob, 93, false, bob * 0.014)
+  lantern(v, f.x + 29, f.y + bob - 11, t, '#ffd36b', 120)
+  v.text(f.x, f.y - 123, f.name + ' · SOS', '#fff1a4', 28)
+}
+function vessel(v: View, n: Naval, b: Ship, t: number, target: Ship | undefined) {
   if (b.dead >= 1) return
   const { x, y, art } = b,
     c = v.c
@@ -22,7 +51,7 @@ function vessel(v: View, n: Naval, b: Ship, t: number) {
   c.save()
   c.globalAlpha = 1 - b.dead
   v.oval(x, y, size * 0.58, 19, '#051d4180')
-  if (b === n.target || hero) {
+  if (b === target || hero) {
     const r = size * 0.75 + Math.sin(t * 4) * 5
     v.oval(x, y, r, r * 0.32, col, 4)
     if (!hero) v.oval(x, y, r + 9, r * 0.32 + 6, col + '88', 2)
@@ -31,6 +60,7 @@ function vessel(v: View, n: Naval, b: Ship, t: number) {
   if (b.flash > 0 && !v.reduced) c.filter = 'brightness(180%)'
   pose(v, 'armada', art, x, y + 16 + bob + b.dead * 81, size, !fort && left !== b.red, tilt + b.dead * 0.78)
   c.filter = 'none'
+  if (hero && n.aboard) lantern(v, x + (left ? 53 : -53), y + bob, t, '#ffce6c', 117)
   if (!fort && !v.reduced) {
     for (let j = 0; j < 8; j++) {
       const q = (t * 1.8 + j / 8) % 1
@@ -82,6 +112,19 @@ export function seascape(v: View, n: Naval) {
   const tint = ['#13ceaa24', '#92cfff30', '#54248a42', '#3105576e'][n.index]
   c.fillStyle = tint
   c.fillRect(0, 0, 3226, 2151)
+  // Gold at sunset and indigo on the night watch. Draw beneath the danger rings.
+  const dusk = clamp((Math.abs(n.g.hour - 12) - 4) / 3, 0, 1)
+  if (dusk || n.ferry) {
+    c.save()
+    const horizon = c.createLinearGradient(0, 0, 720, 2150)
+    horizon.addColorStop(0, '#df735035')
+    horizon.addColorStop(0.48, '#42276c52')
+    horizon.addColorStop(1, '#061639a6')
+    c.globalAlpha = n.ferry ? 1 : dusk
+    c.fillStyle = horizon
+    c.fillRect(0, 0, 3226, 2151)
+    c.restore()
+  }
   // Wind ripples run with the same current that pushes the flagship.
   if (!v.reduced) {
     c.save()
@@ -136,6 +179,7 @@ export function seascape(v: View, n: Naval) {
       c.stroke()
     }
     c.restore()
+    signalBoat(v, n, t)
     for (const p of berths) {
       const locked = portLock(n.g.s.flags, n.fleet.terms, p.i)
       const color = locked ? '#abaec6' : (colors[p.i] ?? gold)
@@ -143,7 +187,10 @@ export function seascape(v: View, n: Naval) {
       v.oval(p.x, p.y, 169 + Math.sin(t * 2 + p.i) * 10, 77, color + 'cc', 4)
       pose(v, 'armada', [8, 9, 8, 11, 9, 11, 8, 9, 11][p.i], p.x, p.y + 8, 172)
       v.text(p.x, p.y - 204, (locked ? '× ' : '') + p.name, color, 33)
-      if (!locked) v.glint(p.x, p.y - 163, 11 + Math.sin(t * 3) * 5, color)
+      if (!locked) {
+        v.glint(p.x, p.y - 163, 11 + Math.sin(t * 3) * 5, color)
+        if (p === n.destination || dusk > 0.5) lantern(v, p.x, p.y + 17, t, color, 144)
+      }
     }
   }
   n.rocks.forEach((p, i) => {
@@ -216,7 +263,8 @@ export function seascape(v: View, n: Naval) {
     }
     c.restore()
   }
-  for (const b of [...n.boats].sort((a, b) => a.y - b.y)) vessel(v, n, b, t)
+  const target = n.target
+  for (const b of [...n.boats].sort((a, b) => a.y - b.y)) vessel(v, n, b, t, target)
   for (const s of n.shots) {
     const q = (s.time - s.delay) / s.life
     if (q < 0) continue
@@ -241,6 +289,15 @@ export function seascape(v: View, n: Naval) {
   for (const s of n.debris) {
     const q = s.time / 0.73
     c.globalAlpha = 1 - q
+    if (!v.reduced && s.size > 36) {
+      const r = s.size * (0.4 + q * 1.75)
+      v.oval(s.x, s.y, r, r * 0.44, s.fire ? '#ffc271' : '#bdffff', 4 * (1 - q) + 1)
+      for (let i = 0; i < 8; i++) {
+        const a = i * 2.4
+        const lift = Math.sin(q * Math.PI) * (46 + 11 * (i % 4))
+        v.oval(s.x + r * Math.cos(a), s.y + r * 0.39 * Math.sin(a) - lift, 3, 6, '#e0faff')
+      }
+    }
     if (!s.fire || s.size > 50) pose(v, 'armada', 15, s.x, s.y + 18, s.size * (0.6 + q))
     if (s.fire) {
       v.light(s.x, s.y - 32, s.size * 1.8, '#ff6911fd')

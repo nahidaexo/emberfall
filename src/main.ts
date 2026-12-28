@@ -1,3 +1,5 @@
+import { WorldAudio } from './soundscape.ts'
+import { isPort } from './ports.ts'
 import { asset } from './assets.ts'
 import '@fontsource/pixelify-sans/latin-700.css'
 import '@fontsource/ibm-plex-sans/latin-500.css'
@@ -39,17 +41,53 @@ function save() {
   }
 }
 game.changed = save
-const cues = new Map<Cue, HTMLAudioElement>()
+let coast: WorldAudio | undefined
+let unsupported = false
+const nearSea = () => isPort(game.s.zone) || game.s.zone === 'coast' || game.s.zone === 'stormhaven'
+function updateMix() {
+  if (!coast) return
+  const quiet = ui.muted || document.hidden
+  const waves = game.page || !game.started ? 0 : game.grand?.naval ? 0.17 : !game.grand && !game.battle && nearSea() ? 0.12 : 0
+  coast.mix(quiet, waves)
+}
+function unlock() {
+  if (ui.muted || unsupported) return
+  try {
+    coast ??= new WorldAudio()
+    coast.resume()
+    updateMix()
+  } catch {
+    unsupported = true
+  }
+}
+game.spatialSound = (id, x, distance) => {
+  if (ui.muted || document.hidden) return
+  if (coast) coast.play(id, x, distance)
+  else if (id === 'dodge') game.sound('sword')
+  else if (!['spray', 'boot', 'gravel', 'hoof'].includes(id))
+    game.sound(id === 'dock' || id === 'rescue' ? 'reward' : 'strike')
+}
+const cues = new Map<Cue, HTMLAudioElement[]>()
 game.sound = (id) => {
   if (ui.muted) return
-  if (!cues.has(id)) cues.set(id, new Audio(asset('/audio/' + id + '.mp3')))
-  const a = cues.get(id)!
+  const voices = cues.get(id) ?? []
+  let a = voices.find((voice) => voice.paused)
+  if (!a && voices.length < 3) {
+    a = new Audio(asset('/audio/' + id + '.mp3'))
+    voices.push(a)
+    cues.set(id, voices)
+  }
+  if (!a) return
   a.volume = id === 'rift' ? 0.24 : 0.41
   a.currentTime = 0
   a.play().catch(() => {})
 }
+let audioZone = game.s.zone
 function syncAudio() {
-  if (ui.muted || game.page || game.s.zone === 'citadel' || game.battle || game.grand || document.hidden)
+  audioZone = game.s.zone
+  updateMix()
+  if (ui.muted || document.hidden) for (const voices of cues.values()) for (const voice of voices) voice.pause()
+  if (ui.muted || game.page || game.s.zone === 'citadel' || game.battle || game.grand || (coast && nearSea()) || document.hidden)
     ambience.pause()
   else if (game.started && ambience.paused) ambience.play().catch(() => {})
 }
@@ -110,6 +148,7 @@ function activate(id: string) {
   else if (id === 'pulse') game.pulse()
   else ui.menu(id)
   if (game.page) clear()
+  if (id === 'audio') unlock()
   save()
   syncAudio()
   ui.update()
@@ -153,6 +192,9 @@ const shortcuts: Record<string, string> = {
   escape: 'back',
 }
 function inputs() {
+  window.addEventListener('pointerdown', unlock, true)
+  window.addEventListener('keydown', unlock, true)
+  window.addEventListener('click', unlock, true)
   document.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button[data-act]')
     if (!b || (game.page && !b.closest('dialog'))) return
@@ -257,6 +299,8 @@ function frame(t: number) {
       game.update(dt, x, y, keys.has(' ') || touchAttack, keys.has('r'))
       delta -= dt
     }
+    if (audioZone !== game.s.zone) syncAudio()
+    else updateMix()
     view.draw()
     if (game.page) {
       clear()
