@@ -173,6 +173,8 @@ export class Naval {
   aboard = false
   get dock() {
     const berth = this.passage ? this.g.nearest(berths, 210, this.hero) : undefined
+    // Passing a pier on the way to a different port or skiff must not end the voyage.
+    if (this.destination && this.destination !== berth) return undefined
     return !this.aboard || this.ferry?.home === berth ? berth : undefined
   }
   private checkpoint() {
@@ -207,7 +209,7 @@ export class Naval {
   disembark() {
     const b = this.dock
     if (!b) {
-      this.g.tell('Steer closer to the lights of a harbor')
+      this.g.tell(this.destination ? this.objective : 'Steer closer to the lights of a harbor')
       return
     }
     const lock = portLock(this.g.s.flags, this.fleet.terms, b.i)
@@ -233,7 +235,7 @@ export class Naval {
   get objective() {
     if (this.passage) {
       const b = this.dock
-      if (b && (!this.destination || this.destination === b)) return 'E · Dock at ' + b.name
+      if (b) return 'E · Dock at ' + b.name
       if (this.aboard && this.ferry) return this.ferry.name + ' aboard · Dock at ' + this.ferry.home.name
       if (this.destination?.i === signal)
         return 'Rescue ' + this.destination.name + ' · ' + Math.round(dist(this.hero, this.destination)) + ' m'

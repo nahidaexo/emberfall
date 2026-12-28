@@ -61,17 +61,34 @@ button:active:not(:disabled) {
 }
 #loading {
   position: absolute;
+  z-index: 4;
   inset: 0;
   display: grid;
   place-content: center;
+  justify-items: center;
   text-align: center;
-  background: #192a28;
-  gap: 12px;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse, #05132cec 5%, #081e38a8 52%, #040d24cc),
+    #0b243b url('/art/tides.webp') center / cover;
+  text-shadow: 0 2px 3px #03132b;
 }
 #loading b {
-  font: 700 44px var(--pixel);
-  letter-spacing: 5px;
+  font: 700 clamp(28px, 9vw, 66px) / 1 var(--pixel);
+  letter-spacing: 0.08em;
   color: var(--gold);
+  text-shadow: 0 4px #69372b, 0 8px 24px #010c1e;
+}
+#loading span {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+#art-progress {
+  width: min(66vw, 320px);
+  height: 8px;
+  margin-top: 18px;
+  accent-color: var(--gold);
+  color-scheme: dark;
 }
 #hud {
   pointer-events: none;

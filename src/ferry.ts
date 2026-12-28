@@ -41,9 +41,13 @@ export function ferryLog(flags: string[], action: string, aboard = false) {
   const route = flags.includes('port-guide')
     ? 'Mina sweeps the lens across the shipping lanes. Three skiffs answer.'
     : 'Three small lights blink in the gap between two stars. Mina marks the quiet inlets where the Crown has no lookouts.'
-  const report = last ? `<p>${last.answer} +45 gold · +60 XP</p>` : ''
+  const report = last ? `<p><b>${last.name} ashore</b> · +45 gold · +60 XP<br>${last.answer}</p>` : ''
+  const earlier = done.slice(0, -1)
+  const log = earlier.length
+    ? `<details><summary>Earlier rescues</summary>${earlier.map((w) => `<p><b>${w.name}</b> · ${w.answer}</p>`).join('')}</details>`
+    : ''
   const task = current
     ? `<p>${aboard ? current.name + ' is aboard.' : current.call} Dock at ${current.home.name}. Withdrawing resets this rescue.</p>${action}`
     : `<p>${flags.includes('port-guide') ? 'Mara puts Perrin’s name back on the crew list.' : 'Mara leaves a blank line in the log. Only the crew will know who filled it.'} The Wren’s crew grants one extra repair in every great fleet battle.</p>`
-  return `<section><strong>The Night Ferry · ${done.length}/3</strong><p>${route}</p>${report}${task}</section>`
+  return `<section><strong>The Night Ferry · ${done.length}/3</strong>${last ? '' : `<p>${route}</p>`}${report}${task}${log}</section>`
 }

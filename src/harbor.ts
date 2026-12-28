@@ -179,32 +179,33 @@ export function harborPanel(
     n = s.chapter[i],
     term = s.terms[i]
   const sea = g.grand?.naval
+  const resume = () => button('back', 'Resume') + button('controls', 'Settings & controls')
   if (sea?.passage && sea.aboard && sea.ferry)
     return show(
       'The Night Ferry',
       ferryLog(g.s.flags, button('course-' + signal, 'Set course for ' + sea.ferry.home.name), true),
-      button('back', 'Resume') + button('sea-leave', 'Withdraw'),
+      resume() + button('sea-leave', 'Withdraw'),
       'Passage · ' + sea.ferry.name + ' aboard',
     )
   if (sea?.passage)
     return show(
       'The Open Sea',
       `<p>Choose a heading. Steer with WASD or drag. When you reach the lights, tap Dock or press E to go ashore.</p>${ferryLog(g.s.flags, button('course-' + signal, 'Follow the lantern'))}${seaChart(g, true)}<p>Raise Nacreon through the first three treaties. Find Halcyon by bringing the song home and settling the three eastern ports.</p>`,
-      button('back', 'Resume') + button('course-8', 'Briar Glen') + button('sea-leave', 'Withdraw'),
+      resume() + button('course-8', 'Briar Glen') + button('sea-leave', 'Withdraw'),
       'Sea chart',
     )
   if (sea?.grandFleet)
     return show(
       sea.title,
       `<p>${outer[sea.index].message}</p><b>${sea.objective}</b><p>V orders a coordinated broadside every eleven seconds. ${guide}</p>`,
-      button('back', 'Resume') + button('sea-leave', 'Withdraw'),
+      resume() + button('sea-leave', 'Withdraw'),
       'The Last Lighthouse',
     )
   if (sea)
     return show(
       k.missions[0],
       `<p>${k.tale[0]}</p><b>${sea.objective}</b><p>${guide}</p><p>Autosaves restart this battle.</p>`,
-      button('back', 'Resume') + button('sea-leave', 'Withdraw'),
+      resume() + button('sea-leave', 'Withdraw'),
       k.name + ' · Fleet orders',
     )
   const locked = !access(s, i)
@@ -287,9 +288,9 @@ export function harborPanel(
     'The Open Sea',
     `<div class="ports">
  <div class="chart-title"><strong>The Last Lighthouse · ${ports.slice(4).filter((p) => settledPort(g.s.flags, p)).length}/4</strong>${button('ocean', 'Cast off', !!g.s.wave)}</div>
+ ${ferryLog(g.s.flags, button('sea-ferry', 'Follow the lantern', !!g.s.wave))}
  ${seaChart(g)}
  ${lighthouseLog(g)}
- ${ferryLog(g.s.flags, button('sea-ferry', 'Follow the lantern', !!g.s.wave))}
  <details class="tide-log" open><summary>Tides of Dominion · ${s.chapter.reduce((a, b) => a + b, 0)} / 12 missions</summary><nav>${tabs}</nav>
  ${s.dispatch ? '<strong class="dispatch">' + s.dispatch + '</strong>' : ''}
  <article style="background-image:linear-gradient(90deg,#05182ff5 20%,#062046bb 72%,#03152518),url('${asset('/art/tides.webp')}')">

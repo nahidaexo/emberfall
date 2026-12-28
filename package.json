@@ -13,6 +13,8 @@
     "offline": "npm run build && node scripts/offline.mjs",
     "e2e:tides": "node tests/tides-browser.mjs",
     "e2e:lighthouse": "node tests/lighthouse-browser.mjs",
+    "e2e:startup": "node tests/startup-browser.mjs",
+    "e2e:ferry": "node tests/ferry-browser.mjs",
     "e2e:offline": "node tests/offline-browser.mjs"
   },
   "type": "module",

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#1c2327" />
-    <title>Emberfall • The Last Lighthouse</title>
+    <title>Emberfall • The Night Ferry</title>
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <link rel="preload" href="/art/camp.webp" as="image" />
   </head>
@@ -14,12 +14,17 @@
         id="world"
         aria-label="Adventure map. Click to walk or interact. Press Escape for controls."
       ></canvas>
-      <div id="hud"></div>
+      <div id="hud" inert></div>
       <div id="message" role="status"></div>
       <div id="tooltip" hidden></div>
       <div id="joystick" hidden><i></i></div>
       <dialog id="dialog" aria-labelledby="title"></dialog>
-      <div id="loading"><b>EMBERFALL</b><span>Entering the valley…</span></div>
+      <div id="loading">
+        <b>EMBERFALL</b>
+        <span>The Night Ferry · v1.6.1</span>
+        <progress id="art-progress" aria-label="Loading game art" value="0"></progress>
+        <small>Entering the valley…</small>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

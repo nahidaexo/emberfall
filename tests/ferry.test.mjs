@@ -45,6 +45,9 @@ for (const [choice, stops] of [
       harborAction(g, 'sea-ferry')
       g = resume(g)
       assert.equal(g.grand.naval.destination.i, signal)
+      assert.equal(g.grand.naval.dock, undefined, 'Do not offer the departure port on a rescue')
+      g.grand.naval.command('interact')
+      assert.equal(g.grand?.naval?.destination.i, signal)
       until(g, (n) => n.aboard)
       g = resume(g)
       const n = g.grand.naval
@@ -60,7 +63,10 @@ for (const [choice, stops] of [
     }
     assert.equal(g.s.xp, xp + 180)
     assert.ok(ferryDone(g.s.flags))
-    assert.match(ferryLog(g.s.flags, ''), /one extra repair/)
+    const log = ferryLog(g.s.flags, '')
+    assert.match(log, /one extra repair/)
+    assert.match(log, /Perrin ashore/)
+    assert.match(log, /Earlier rescues.*Ivo.*Senna/)
     harborAction(g, 'sea-ferry')
     assert.equal(g.grand, undefined)
     assert.equal(new Naval(g, 3, 'flotilla').repairs, 6)

@@ -69,7 +69,7 @@ game.spatialSound = (id, x, distance) => {
 }
 const cues = new Map<Cue, HTMLAudioElement[]>()
 game.sound = (id) => {
-  if (ui.muted) return
+  if (ui.muted || document.hidden) return
   const voices = cues.get(id) ?? []
   let a = voices.find((voice) => voice.paused)
   if (!a && voices.length < 3) {
@@ -264,7 +264,15 @@ function inputs() {
     view.cursor = undefined
   }
   canvas.onpointerup = (e) => {
-    if (pointer === e.pointerId && !drag && !game.page) game.click(view.point(e.clientX, e.clientY))
+    if (pointer === e.pointerId && !drag && !game.page) {
+      game.click(view.point(e.clientX, e.clientY))
+      // A tap on a pier can finish a rescue and open the log before the next frame.
+      if (game.page) {
+        clear()
+        save()
+        syncAudio()
+      }
+    }
   }
   canvas.onlostpointercapture = (e) => {
     if (pointer !== e.pointerId) return
@@ -310,12 +318,14 @@ function frame(t: number) {
   ui.update()
   requestAnimationFrame(frame)
 }
-Promise.all([loadArt(), document.fonts.ready])
+const progress = element<HTMLProgressElement>('art-progress')
+Promise.all([loadArt((fraction) => (progress.value = fraction)), document.fonts.ready])
   .then(() => {
     inputs()
     view.draw()
     ui.update()
     element('loading').remove()
+    element('hud').inert = false
     requestAnimationFrame(frame)
   })
   .catch((err) => {

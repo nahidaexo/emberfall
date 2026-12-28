@@ -127,11 +127,14 @@ const sheets = {
   icons: new Image(),
   props: new Image(),
 }
-export async function loadArt() {
+export async function loadArt(progress?: (fraction: number) => void) {
+  const images = Object.entries(sheets)
+  let ready = 0
   await Promise.all(
-    Object.entries(sheets).map(([name, img]) => {
+    images.map(async ([name, img]) => {
       img.src = asset('/art/' + name + '.webp')
-      return img.decode()
+      await img.decode()
+      progress?.(++ready / images.length)
     }),
   )
 }

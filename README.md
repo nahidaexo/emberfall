@@ -58,7 +58,7 @@ After choosing the fate of the beacon, open **Harbor (F2)** and select **Follow 
 
 Mina’s public light leads to Solcara, Cinnabar and Halcyon. Her hidden signal leads to Skeld, Viridane and Kestrel. Each safe arrival pays 45 gold and 60 XP. Deliver all three passengers to earn an extra repair in every great fleet battle.
 
-Lighting changes with the hour in the forests and at sea. The new effects use Web Audio after your first interaction. Headphones make it easier to hear which side of the ship took a hit. The sound toggle also silences surf, footsteps, hoofbeats and signal bells. Reduced motion keeps the lantern markers still.
+Lighting changes with the hour in the forests and at sea. The new effects use Web Audio after your first interaction. Headphones make it easier to hear which side of the ship took a hit. At sea, open **Fleet → Settings & controls** to adjust sound or motion without withdrawing. The sound toggle also silences surf, footsteps, hoofbeats and signal bells. Reduced motion keeps the lantern markers still.
 
 ## The Last Lighthouse
 
@@ -263,12 +263,14 @@ npm run e2e
 npm run e2e:conquest
 npm run e2e:tides
 npm run e2e:lighthouse
+npm run e2e:startup
+npm run e2e:ferry
 npm run offline
 npm run e2e:offline
 npm run benchmark
 ```
 
-Set `CHROME_PATH` to use an installed Chromium executable. To test another build, pass its URL to `npm run e2e -- <url>`. Playwright writes screenshots to `test-results/`.
+Set `CHROME_PATH` to use an installed Chromium executable. To test another build, pass its URL to `npm run e2e -- <url>`. The startup check holds back one sprite sheet and verifies the loading screen, first attack and audio playback. The ferry check starts just before the beacon choice. It covers both rescue routes, reloads, animated sea frames, stereo output and mute. Playwright writes screenshots to `test-results/`.
 
 ## Assets
 
