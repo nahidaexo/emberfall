@@ -56,7 +56,8 @@ function river(g: Game) {
         .join('')}</div>`,
     )
   }
-  const rocks = lanes.filter((_, i) => shoals[x.row].includes(bank(i, hidden))).join(' and ')
+  // The last move can wreck the skiff at home. There is no seventh row to chart.
+  const rocks = lanes.filter((_, i) => shoals[x.row]?.includes(bank(i, hidden))).join(' and ')
   const legend = `<div class="kn-stock"><span>Oil ${x.oil}</span><span>Hull ${x.hull}</span><span>Row ${x.row} / 6</span></div>`
   const status = x.failed
     ? x.hull

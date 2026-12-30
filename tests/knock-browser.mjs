@@ -73,7 +73,9 @@ try {
       await choose('launch')
       const left = mobile ? 'right' : 'left',
         right = mobile ? 'left' : 'right'
-      await choose(left, 'wait', 'ahead')
+      await choose(left, 'wait', 'ahead', right, right, left, left)
+      await p.getByText(/turned back/).waitFor()
+      await choose('launch', left, 'wait', 'ahead')
       await snap('crossing')
       assert.equal((await save()).skiff.moves.length, 3)
       await p.reload({ waitUntil: 'domcontentloaded' })

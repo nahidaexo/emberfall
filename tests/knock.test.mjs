@@ -151,3 +151,25 @@ test('No story fast travel while away from Briar Glen or on a trial', () => {
   doActions(g, 'book', 'follow')
   assert.equal(g.page, null)
 })
+
+test('Destroying the skiff on the sixth row still offers a retry after reloading', async () => {
+  const { knockPanel } = await import('../src/knockView.ts')
+  let g = town()
+  g.flag('finn-latch')
+  g.flag('finn-proof')
+  walk(g, 'pier')
+  doActions(g, 'launch', 'left', 'wait', 'ahead', 'right', 'right', 'left', 'left')
+  const outcome = passage(g.s.skiff, false)
+  assert.equal(outcome.row, 6)
+  assert.equal(outcome.hull, 0)
+  assert.equal(g.has('finn-landed'), false)
+  g = resume(g)
+  walk(g, 'pier')
+  let panel = ''
+  knockPanel(g, (_, html) => {
+    panel = html
+  })
+  assert.match(panel, /Retry crossing/)
+  doActions(g, 'launch')
+  assert.deepEqual(g.s.skiff, supplies(g.s))
+})
