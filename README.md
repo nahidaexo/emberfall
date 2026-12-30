@@ -1,4 +1,12 @@
-# Emberfall · The Last Lighthouse
+# Emberfall · The Fourth Knock
+
+![A lantern at the lodge guides Finn’s skiff home](public/art/finn.webp)
+
+**Version 1.7** follows a signal from a carpenter’s door to a skiff trapped beyond the customs boom. Finn left to ferry families who were refused a berth. His sister Elin found his voice in a crystal. Where did the rest of him go?
+
+[Read the complete story and gameplay guide in Word](docs/Emberfall-Story-and-Gameplay.docx) · [Start the new story](#the-fourth-knock)
+
+## The Hollow Bell
 
 The king saved the valley from a wildfire by ringing a bell. The price was one voice from every home.
 
@@ -51,6 +59,16 @@ Progress saves in the current browser. Switching browsers, ports or devices star
 2. Gather timber and stone from the sparkling piles. Build the hearth lodge to shelter the refugees and open the road east. Rest by the fire to replenish resources.
 3. Look for Pip, the fox. Share two sprigs of sunleaf and he'll follow and heal you. Save extra sunleaf for tonics.
 4. Cross the bridge into Whisperwood. Find Elin, choose a blessing, wake the two seals and take the northern trail to the Sunken Keep.
+
+## The Fourth Knock
+
+Build the lodge. Open **Quest journal (J) → The Fourth Knock → Visit the lodge** in Briar Glen. The journal walks Rowan to each scene. You can also open it from Bram or the campfire after building the lodge. The first signal has visual cues and no timer.
+
+After the Hollow Bell, compare three messages with Elin. Both choices at the throne work. Bring Mara’s song home from Nacreon, choose where Mina points the lighthouse, and finish all three Night Ferry rescues. Return to Briar Glen to guide Finn from the pier and meet the family at the fire. Saves from earlier versions count past victories immediately.
+
+- **Read the chart from the skiff upward.** Move one row ahead or diagonally into a neighboring lane. The outlined row shows the next rocks and searchlight. Wait lets the light move. Each order spends one oil. A collision costs one hull. You can leave and resume the crossing at the pier.
+- **Eight memories** open as the campaign progresses. The Astral Warden and Undying Emperor add oil. Defending Crownstead and deciding the fate of the six courts add hull. Supplies update at the start of a crossing. Both routes are possible without these bonuses.
+- **Choose a permanent ending.** Keeping the table gives one extra tonic per rest. Running the ferry adds one repair to each great fleet battle on top of Perrin’s repair. Visit Finn by the lodge or the pier to see the ending again.
 
 ## The Night Ferry
 
@@ -265,6 +283,7 @@ npm run e2e:tides
 npm run e2e:lighthouse
 npm run e2e:startup
 npm run e2e:ferry
+npm run e2e:knock
 npm run offline
 npm run e2e:offline
 npm run benchmark

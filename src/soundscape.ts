@@ -1,5 +1,5 @@
 // Positional effects for travel and combat. No samples or network requests.
-export type SpatialCue = 'volley' | 'mortar' | 'fleet' | 'hit' | 'sink' | 'spray' | 'rescue' | 'dock' | 'boost'
+export type SpatialCue = 'knock' | 'scrape' | 'answer' | 'volley' | 'mortar' | 'fleet' | 'hit' | 'sink' | 'spray' | 'rescue' | 'dock' | 'boost'
   | 'boot' | 'gravel' | 'hoof' | 'parry' | 'dodge'
 
 export class WorldAudio {
@@ -95,7 +95,12 @@ export class WorldAudio {
         source.start(start, Math.random() * 2, seconds)
       }
     }
-    if (id === 'boot' || id === 'gravel' || id === 'hoof') {
+    if (id === 'knock' || id === 'scrape' || id === 'answer') {
+      const d = id === 'answer' ? 0.48 : 0
+      burst(d, 0.09, 0.42, 3100)
+      burst(d, 0.19, 0.32, 129, 220)
+      if (id === 'scrape') burst(0.04, 0.54, 0.51, 2500)
+    } else if (id === 'boot' || id === 'gravel' || id === 'hoof') {
       const hard = id === 'hoof'
       burst(0, 0.105, hard ? 0.15 : 0.066, hard ? 1740 : id === 'gravel' ? 3200 : 950)
       burst(0, 0.12, hard ? 0.068 : 0.035, 67, hard ? 186 : 101)

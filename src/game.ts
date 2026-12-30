@@ -1,3 +1,4 @@
+import { Knock, validSkiff, type Skiff } from './knock.ts'
 import type { SpatialCue } from './soundscape.ts'
 import { isPort, validPassage } from './ports.ts'
 import { populatePort, atPort, portGoal } from './archipelago.ts'
@@ -51,6 +52,7 @@ import { Expedition } from './expedition.ts'
 import { jobAction, contractSpots, contractTarget, nextStory } from './chronicles14.ts'
 import { bonus, weapon, horseStats, weaponUnlocked, type Element } from './armory.ts'
 export type Page =
+  | 'knock'
   | 'council'
   | 'brief'
   | 'recruit'
@@ -160,6 +162,7 @@ export type Save = {
   wave: number
   record: number
   conquest: Conquest
+  skiff?: Skiff
 }
 export function newGame(): Save {
   return {
@@ -236,6 +239,7 @@ export function readSave(raw: string | null): Save | null {
       (s.conquest.run && (s.war.active || s.wave))
     )
       return null
+    if (s.skiff !== undefined && !validSkiff(s)) delete s.skiff
     const level = 1 + Math.floor(s.xp / 100)
     const maxHp =
       bonus(s).hp +
@@ -288,6 +292,7 @@ export class Game {
   get location() {
     return this.grand?.title ?? (this.battle ? missionsData[this.battle.id].name : areas[this.s.zone])
   }
+  knock = new Knock()
   speaker = ''
   s: Save
   foes: Enemy[] = []
@@ -427,6 +432,7 @@ export class Game {
       .concat(contractSpots(this))
       .filter((m) => {
         if (this.s.collected.includes(m.id) || !visible(this, m.id, m.kind)) return false
+        if (m.kind === 'finn') return this.has(m.id)
         if (m.kind === 'evidence') return !this.has(m.id)
         if (m.kind === 'fox') return !this.has('pip')
         if (m.id === 'rescued') return !!this.s.boon
@@ -448,6 +454,7 @@ export class Game {
       w = this.s.zone === 'woods'
     if (this.s.wave) return ['Trial ' + this.s.wave, 'Survive the onslaught', '']
     if (frontier(this.s.zone)) return frontierGoal(this)
+    if (c && this.knock.walking) return ['The Fourth Knock','Follow the lantern',this.knock.walking]
     if (this.s.ending)
       return ['A new morning', 'Explore or face the trials', c ? 'gate' : w ? 'trail' : 'throne']
     if (!this.has('bram')) return ['A New Beginning', 'Speak with Bram', 'bram']
@@ -534,6 +541,7 @@ export class Game {
     this.moving = false
   }
   stop() {
+    this.knock.walking = ''
     this.path = []
     this.intent = ''
   }
@@ -598,7 +606,7 @@ export class Game {
     this.effect('burst', site, '#ffdf78', 1.2, 155)
     this.tell(
       b === 'lodge'
-        ? 'Lodge built · Open the atlas to visit Crownstead'
+        ? 'Lodge built · Find The Fourth Knock in your journal'
         : plans[b].name + ' built  ·  +36 XP',
     )
     this.changed()
@@ -684,6 +692,7 @@ export class Game {
     this.walkTo(foe || spot || pos, foe?.id || spot?.id || '')
   }
   walkTo(dest: Point, id = '') {
+    if (id !== this.knock.walking) this.knock.walking=''
     this.intent = id
     // Aim for the doorstep so the path doesn't end inside a finished building.
     const door = this.s.zone === 'town' && district.some((b) => b === id)
@@ -691,6 +700,7 @@ export class Game {
     this.started = true
   }
   track() {
+    if (this.knock.walking) return
     const id = this.objective[2]
     if (id === 'kingdom') {
       this.open('kingdom')
@@ -716,8 +726,13 @@ export class Game {
       return
     }
     if (dist(this.p, m) > 98) return
+    if (this.knock.arrive(this, m.id)) return
     this.stop()
     switch (m.kind) {
+      case 'finn':
+        this.knock.screen='ending'
+        this.open('knock')
+        break
       case 'pier':
       case 'portLord':
       case 'evidence':
@@ -850,6 +865,7 @@ export class Game {
       this.placePet()
       this.tell('Pip joined you · Heals 8 HP every 12s')
     } else if (action === 'rest' && this.page === 'fire') {
+      if (this.has('finn-table')) s.bag.potions++
       s.minutes = this.dawnDay * 1440 + 420
       dawn(this)
       this.heal(this.maxHp)

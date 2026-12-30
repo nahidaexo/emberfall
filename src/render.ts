@@ -1,3 +1,4 @@
+import { ferryman } from './ferryman.ts'
 import { isPort } from './ports.ts'
 import { seascape } from './ocean.ts'
 import { asset } from './assets.ts'
@@ -779,6 +780,11 @@ export class View {
               Math.abs(this.cursor.x - x) < Math.max(40, h * 0.46) &&
               this.cursor.y > y - h - 15 &&
               this.cursor.y < y + 17
+            if (m.kind === 'finn') {
+              this.oval(x,y,28,8,'#110f2280')
+              ferryman(c,x,y,t)
+              this.text(x,y+14,'Finn','#ffdf90',16)
+            }
             if (n >= 0) {
               if (
                 (buildings.some((b) => b === m.kind) || m.kind === 'site') &&
@@ -813,6 +819,14 @@ export class View {
                 this.oval(x, y + 4, 64, 16, '#ffd44e4d')
                 c.restore()
               }
+            }
+            if (zone === 'camp' && m.kind === 'lodge' && g.has('finn-latch')) {
+              const lx=x+62, ly=y-45
+              this.light(lx,ly,54+Math.sin(4*t)*4,'#ffb73eb8')
+              c.fillStyle='#51242a'
+              c.fillRect(lx-6,ly-10,12,19)
+              c.fillStyle='#ffef96'
+              c.fillRect(lx-4,ly-6,8,12)
             }
             if (m.kind === 'ward' && g.has(m.id)) this.light(x, y - h / 2, 100, '#42f9ffba')
             if (n >= 3 && n <= 7) {

@@ -1,3 +1,4 @@
+import { knockPanel, picture as storyPicture } from './knockView.ts'
 import { seaChart, watersAction, islandPanel } from './archipelago.ts'
 import { isPort } from './ports.ts'
 import { Anchor } from 'lucide'
@@ -323,7 +324,7 @@ export class UI {
             ? 'Collect '
             : near.kind === 'star'
               ? 'Light '
-              : near.kind === 'speaker' || (near.sprite >= 10 && near.sprite < 18)
+              : near.kind === 'finn' || near.kind === 'speaker' || (near.sprite >= 10 && near.sprite < 18)
                 ? 'Talk to '
                 : near.sprite >= 3 && near.sprite <= 5
                   ? 'Gather '
@@ -353,6 +354,8 @@ export class UI {
   panel() {
     const { g, dialog: d } = this,
       { s, page } = g
+    d.classList.toggle('knock-book', page === 'knock')
+    d.classList.toggle('kn-still', this.view.reduced)
     if (page !== 'atlas') this.selection = undefined
     d.classList.toggle(
       'wide',
@@ -378,6 +381,10 @@ export class UI {
     const go = (name = 'Continue', id = 'back') => action(id, name)
     const quote = (t: string) => `<p class="quote">“${t}”</p>`
     const supplies = `<div class="supplies">${items.map((k) => `<div>${art(itemArt[k], 42)}<b>${s.bag[k]}</b><small>${labels[k]}</small></div>`).join('')}</div>`
+    if (page === 'knock') {
+      knockPanel(g, show)
+      return
+    }
     if (page === 'island') {
       islandPanel(g, show, action)
       return
@@ -556,15 +563,15 @@ export class UI {
       case 'bram': {
         const known = g.has('bram')
         const line = s.ending
-          ? 'Hear that? Hammers on wood. The finest sound in the valley.'
+          ? g.has('finn-answer') ? 'I should have made that door wider.' : 'Hear that? Hammers on wood. I’ll know Finn’s knock among a hundred of them.'
           : s.boon
             ? 'Elin made it home. She says the Keeper still wears your family crest.'
             : g.has('lodge')
               ? 'Follow the road over the eastern bridge. Elin used to hide in the hollow cedar. Start there.'
-              : 'The king rang the Hollow Bell to stop the fires. It took a voice from every house. My daughter Elin ran into the woods to bring them back. Help me raise a lodge for the families before we go after her.'
+              : 'The king rang the Hollow Bell to stop the fires. It took a voice from every house. My son Finn took a skiff out to the families the watch turned away. Elin went into the woods to find his voice. Help me raise a lodge before we go after her.'
         show(
           'Bram',
-          quote(line) +
+          (known ? '' : storyPicture('finn', 'The last boat out')) + quote(line) +
             (g.has('beacon-lit')
               ? g.has('port-guide')
                 ? '<p>Bram has a crate of letters to deliver. On the top envelope, a child has written her own name in enormous capitals. MINA.</p>'
@@ -575,7 +582,7 @@ export class UI {
             (g.has('lodge')
               ? ''
               : '<p>Gather 6 timber and 4 stone from the glen, then open Build with B.</p>'),
-          !known ? go('I’ll help', 'accept') : !g.has('lodge') ? go('Open Build', 'build') : go(),
+          !known ? go('I’ll help', 'accept') : !g.has('lodge') ? go('Open Build', 'build') : go('The Fourth Knock','knock-book') + go(),
           'Camp carpenter',
           4,
         )
@@ -595,8 +602,8 @@ export class UI {
       case 'fire':
         show(
           s.zone === 'town' ? 'Town hearth' : isCrown(s.zone) ? 'Travelers’ hearth' : 'Campfire',
-          '<p>Rest until morning to refill health and stamina. Timber, stone and sunleaf return across the realm. Your district sends its daily production. Opened chests stay empty.</p>',
-          go('Rest until dawn', 'rest') + go('Brew tonics', 'pack'),
+          (g.has('finn-table')?'<p>Finn has left an extra tonic for you.</p>':'') + '<p>Rest until morning to refill health and stamina. Timber, stone and sunleaf return across the realm. Your district sends its daily production. Opened chests stay empty.</p>',
+          go('Rest until dawn', 'rest') + go('Brew tonics', 'pack') + (s.zone==='camp' && g.has('lodge') ? go('The Fourth Knock','knock-book') : ''),
           areas[s.zone],
         )
         break
@@ -705,7 +712,7 @@ export class UI {
         ].filter(Boolean).length
         show(
           'Quest journal',
-          entries
+          (s.wave ? '' : action('knock-book', 'The Fourth Knock · Finn’s story')) + entries
             .slice(0, chapter + 1)
             .reverse()
             .map(([name, line], i) => this.card(i === 0 ? 11 : 9, name, line, i ? icon(Check) : ''))
@@ -754,13 +761,13 @@ export class UI {
           'Elin',
           quote(
             s.boon
-              ? 'I can hear them singing in the stone. It will be your choice, Rowan.'
-              : 'Listen. That’s my brother singing inside the crystal. Your father, the Bell Keeper, locked every stolen voice behind two seals. I found his charms. Take one and wake the seals to open the Keep.',
+              ? g.has('finn-answer') ? 'He changed the last word to “turnip.” I’ve missed that ridiculous boy.' : g.has('finn-proof') ? 'The paper boat is Finn’s mark. Follow it downriver.' : 'I hear the same cough in the stone, over and over. I want to hear him change the words again.'
+              : 'Listen. That’s my brother Finn singing inside the crystal. The cough always comes in the same place. Your father, the Bell Keeper, locked every stolen voice behind two seals. I found his charms. Take one and wake the seals to open the Keep.',
           ) +
             (s.boon
               ? ''
               : '<p>Choose a permanent blessing. Elin will return home and leave you two tonics.</p>'),
-          s.boon ? go() : go('Oak · 32% less damage taken', 'oak') + go('Flame · +7 power', 'flame'),
+          s.boon ? go('The Fourth Knock','knock-book') + go() : go('Oak · 32% less damage taken', 'oak') + go('Flame · +7 power', 'flame'),
           'Forest healer',
           5,
         )
@@ -800,7 +807,7 @@ export class UI {
           ) +
             '<p>' +
             g.trialGift +
-            '</p><p>Your story is saved locally. Explore the glen or return to the throne for endless combat trials.</p>',
+            '</p><p>Your story is saved locally. Open The Fourth Knock in your journal back in the glen. The throne offers endless combat trials.</p>',
           go('Return home', 'home') + go('Stay at the Keep'),
           'Emberfall · Epilogue',
           0,
@@ -864,7 +871,8 @@ export class UI {
       element('moves').hidden = !element('moves').hidden
       return
     }
-    if (id === 'ocean' || id.startsWith('course-') || id.startsWith('port-') || id.startsWith('sail-'))
+    if (id.startsWith('knock-')) g.knock.act(g, id.slice(6))
+    else if (id === 'ocean' || id.startsWith('course-') || id.startsWith('port-') || id.startsWith('sail-'))
       watersAction(g, id)
     else if (id === 'harbor') g.open('harbor')
     else if (id.startsWith('sea-')) harborAction(g, id)

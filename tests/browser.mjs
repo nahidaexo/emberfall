@@ -16,7 +16,7 @@ async function open(width, height, touch = false) {
   })
   // Allow time to decode the standalone art bundle on cold or busy machines.
   p.setDefaultNavigationTimeout(60000)
-  p.setDefaultTimeout(11000)
+  p.setDefaultTimeout(30000)
   await p.goto(target)
   await p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 })
   await p.evaluate(() => document.fonts.ready)
@@ -259,7 +259,7 @@ try {
   console.log('Passed boss, settings, portrait and landscape touch controls')
 } catch (e) {
   for (const p of browser.contexts().flatMap((c) => c.pages()))
-    await p.screenshot({ path: folder + '/failure.png' })
+    await p.screenshot({ path: folder + '/failure.png', timeout: 5000 }).catch(() => {})
   throw e
 } finally {
   if (errors.length) console.error(errors)

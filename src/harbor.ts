@@ -1,4 +1,4 @@
-import { ferryLog, nextFerry, signal } from './ferry.ts'
+import { ferryDone, ferryLog, nextFerry, signal } from './ferry.ts'
 import { lighthouseLog, seaChart } from './archipelago.ts'
 import { outer, ports, settledPort } from './ports.ts'
 import type { Game } from './game.ts'
@@ -289,6 +289,7 @@ export function harborPanel(
     `<div class="ports">
  <div class="chart-title"><strong>The Last Lighthouse · ${ports.slice(4).filter((p) => settledPort(g.s.flags, p)).length}/4</strong>${button('ocean', 'Cast off', !!g.s.wave)}</div>
  ${ferryLog(g.s.flags, button('sea-ferry', 'Follow the lantern', !!g.s.wave))}
+ ${ferryDone(g.s.flags) && !g.s.wave ? button('knock-book','The Fourth Knock · Finn’s story') : ''}
  ${seaChart(g)}
  ${lighthouseLog(g)}
  <details class="tide-log" open><summary>Tides of Dominion · ${s.chapter.reduce((a, b) => a + b, 0)} / 12 missions</summary><nav>${tabs}</nav>

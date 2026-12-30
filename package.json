@@ -1,6 +1,6 @@
 {
   "name": "emberfall",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "A pixel-art action RPG about a bell that steals the voices of a valley.",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
@@ -13,6 +13,7 @@
     "offline": "npm run build && node scripts/offline.mjs",
     "e2e:tides": "node tests/tides-browser.mjs",
     "e2e:lighthouse": "node tests/lighthouse-browser.mjs",
+    "e2e:knock": "node tests/knock-browser.mjs",
     "e2e:startup": "node tests/startup-browser.mjs",
     "e2e:ferry": "node tests/ferry-browser.mjs",
     "e2e:offline": "node tests/offline-browser.mjs"

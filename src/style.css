@@ -64,13 +64,14 @@ button:active:not(:disabled) {
   z-index: 4;
   inset: 0;
   display: grid;
-  place-content: center;
+  place-content: end center;
+  padding-bottom: clamp(12px, 5vh, 56px);
   justify-items: center;
   text-align: center;
-  gap: 10px;
+  gap: 8px;
   background:
-    radial-gradient(ellipse, #05132cec 5%, #081e38a8 52%, #040d24cc),
-    #0b243b url('/art/tides.webp') center / cover;
+    linear-gradient(transparent 32%, #08143070 62%, #040c20f5),
+    #0b243b url('/art/finn.webp') 60% center / cover;
   text-shadow: 0 2px 3px #03132b;
 }
 #loading b {
@@ -78,6 +79,10 @@ button:active:not(:disabled) {
   letter-spacing: 0.08em;
   color: var(--gold);
   text-shadow: 0 4px #69372b, 0 8px 24px #010c1e;
+}
+@media(max-height: 500px) {
+  #loading b {font-size: 34px}
+  #loading {gap: 3px}
 }
 #loading span {
   letter-spacing: 0.16em;

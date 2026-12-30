@@ -314,7 +314,7 @@ export class Naval {
       g.s.hero = pt(this.hero.x, this.hero.y)
       for (let j = 0; j < allies; j++)
         this.add(j % 3 ? 1 : 3, 750 - 203 * Math.floor(j / 7), 335 + (j % 7) * 250, 205)
-      this.repairs = (s.chapter[2] === 3 ? 5 : 4) + Number(ferryDone(g.s.flags))
+      this.repairs = (s.chapter[2] === 3 ? 5 : 4) + Number(ferryDone(g.s.flags)) + Number(g.has('finn-ferry'))
       this.line()
       return
     }

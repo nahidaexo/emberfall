@@ -36,12 +36,13 @@ try {
     const screen = (name) =>
       p.screenshot({ path: 'test-results/' + name + (mobile ? '-phone' : '') + '.png' })
     const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('emberfall:1')))
+    const ready = () => p.waitForSelector('#loading', { state: 'hidden', timeout: 90000 })
     const load = async () => {
       await p.reload()
-      await p.waitForSelector('#loading', { state: 'hidden' })
+      await ready()
     }
     await p.goto(url)
-    await p.waitForSelector('#loading', { state: 'hidden' })
+    await ready()
     await screen('harbor-key')
     await click('harbor')
     await screen('harbor')

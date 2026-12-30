@@ -124,6 +124,7 @@ export const dir = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 export const step = (p: Point, a: number, d: number) => pt(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d)
 export const clamp = (x: number, l: number, h: number) => Math.max(l, Math.min(h, x))
 export type SpotKind =
+  | 'finn'
   | 'pier'
   | 'portLord'
   | 'evidence'
@@ -194,6 +195,8 @@ function add(
   spots[zone].push({ id, kind, ...regionPoint(zone, x, y), name, sprite, height })
 }
 add('camp', 'bram', 567, 553, 'Bram', 14, 69)
+add('camp', 'finn', 760, 395, 'Finn', -1, 81, 'finn-table')
+add('camp', 'finn', 1085, 550, 'Finn', -1, 81, 'finn-ferry')
 add('camp', 'fire', 484, 524, 'Campfire')
 add('camp', 'fox', 896, 616, 'Pip', 16, 44)
 add('camp', 'lodge', 600, 335, 'Hearth lodge', 0, 159)

@@ -6,7 +6,7 @@ const watches = [
   {
     id: 'ferry-needle', name: 'Ivo', x: 980, y: 978,
     publicPort: 0, hiddenPort: 1,
-    call: 'A tailor waves a red sleeve from a skiff. He has sewn a name into every coat on board.',
+    call: 'Ivo the tailor waves a red sleeve from a skiff. He has sewn a name into every coat on board.',
     answer: 'Ivo hands a coat to a shivering sailor. She reads the stitching twice before she remembers how to say her name.',
   },
   {
@@ -19,7 +19,7 @@ const watches = [
     id: 'ferry-wren', name: 'Perrin', x: 2080, y: 1690,
     publicPort: 7, hiddenPort: 6,
     call: 'Inside the chest is the Wren’s second log. Its last entry gives the position of the lifeboat Mara searched for thirteen years ago.',
-    answer: 'The old boatswain climbs onto the quay. Mara forgets the speech she practiced for thirteen years. “You still owe me a shoe,” she says.',
+    answer: 'The old boatswain climbs onto the quay. Mara forgets the speech she practiced for thirteen years. “You still owe me a shoe,” she says. Perrin shows her two dents and a groove in the rail. “A boy with a red cuff pulled me out.”',
   },
 ]
 export function nextFerry(flags: string[]) {
