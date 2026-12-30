@@ -196,7 +196,7 @@ function add(
 }
 add('camp', 'bram', 567, 553, 'Bram', 14, 69)
 add('camp', 'finn', 760, 395, 'Finn', -1, 81, 'finn-table')
-add('camp', 'finn', 1085, 550, 'Finn', -1, 81, 'finn-ferry')
+add('camp', 'finn', 1232, 507, 'Finn', -1, 81, 'finn-ferry')
 add('camp', 'fire', 484, 524, 'Campfire')
 add('camp', 'fox', 896, 616, 'Pip', 16, 44)
 add('camp', 'lodge', 600, 335, 'Hearth lodge', 0, 159)

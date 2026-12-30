@@ -104,7 +104,7 @@ try {
       await p.setViewportSize({ width: 1310, height: 1010 })
       await p.waitForFunction(() => document.querySelector('#world').width === 1310)
       await snap('return')
-      const position = mobile ? { x: 1085, y: 503 } : { x: 760, y: 356 }
+      const position = mobile ? { x: 1232, y: 468 } : { x: 760, y: 356 }
       const world = p.locator('#world')
       await (mobile ? world.tap({ position }) : world.click({ position }))
       await p.locator('dialog[open] h2', { hasText: 'Room for one more' }).waitFor()
