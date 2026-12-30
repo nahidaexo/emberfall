@@ -99,10 +99,10 @@ try {
       await choose('book')
       assert.ok((await save()).flags.includes(mobile ? 'finn-ferry' : 'finn-table'))
       assert.equal(await p.locator('[data-act=knock-follow]').count(), 0)
-      // On the full glen map the lodge and pier are both within reach of the camera.
+      // At 1310 × 1010 the camera shows both positions at 1:1 from the campfire.
       await p.keyboard.press('Escape')
-      await p.setViewportSize({ width: 1490, height: 1010 })
-      await p.waitForFunction(() => document.querySelector('#world').width === 1490)
+      await p.setViewportSize({ width: 1310, height: 1010 })
+      await p.waitForFunction(() => document.querySelector('#world').width === 1310)
       await snap('return')
       const position = mobile ? { x: 1085, y: 503 } : { x: 760, y: 356 }
       const world = p.locator('#world')
